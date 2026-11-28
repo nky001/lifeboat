@@ -100,7 +100,9 @@ tokens never appear in a process list.
 ### Copying without pausing production
 
 Copying a live PostgreSQL data directory is not safe, and pausing production would
-need guaranteed recovery. Lifeboat uses `pg_dump` over the local socket, which
+need guaranteed recovery. A command started with `docker exec` also outlives its
+caller, so each connection is named after the run, recorded before it opens and
+terminated if the exports do not finish. Lifeboat uses `pg_dump` over the local socket, which
 needs no password or network path, copies files read-only, and never stops
 anything. It classifies the result honestly: files copied while the application
 runs are `best-effort`. If you require more, the run is blocked and tells you what

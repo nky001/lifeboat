@@ -48,7 +48,12 @@ There is no setting that grants a rehearsal network access.
 
 ## `[snapshot]`
 
-`require`: the weakest acceptable classification.
+| Key | Default | Meaning |
+|---|---|---|
+| `require` | `"best-effort"` | The weakest acceptable classification, below |
+| `lock_wait_timeout_secs` | `60` | How long `pg_dump` waits for a table lock before the run is blocked (1–3600). A waiting export holds the locks it already has |
+
+`require`:
 
 | Value | Meaning |
 |---|---|

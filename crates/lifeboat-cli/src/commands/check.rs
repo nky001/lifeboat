@@ -25,7 +25,11 @@ fn watch_signals(ui: Ui) -> CancellationToken {
         ui.warn("\ncancelling and cleaning up (press Ctrl-C again to quit immediately)");
         trigger.cancel();
         if wait_for_signal().await.is_ok() {
-            ui.warn("quitting; run `lifeboat cleanup --all` to remove leftover resources");
+            ui.warn(
+                "quitting without cleaning up. A database export may still be running in \
+                 production: run `lifeboat cleanup --all` now (with the same --state-dir) to \
+                 stop it and remove leftovers",
+            );
             std::process::exit(130);
         }
     });
@@ -177,7 +181,10 @@ fn present(
             .iter()
             .chain(&outcome.cleanup.refused)
         {
-            ui.warn(&format!("not removed: {item}"));
+            ui.warn(&format!(
+                "cleanup incomplete: {}",
+                lifeboat_report::printable(item)
+            ));
         }
         ui.warn(&format!("retry with `lifeboat cleanup {run}`"));
     }

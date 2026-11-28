@@ -88,6 +88,11 @@ pub(crate) struct State {
     pub(crate) created: Vec<ContainerSpec>,
     pub(crate) removed: Vec<String>,
     pub(crate) production_execs: Vec<Vec<String>>,
+    /// Database sessions open in production, by application name. As with a real
+    /// engine, they outlive the caller that started them.
+    pub(crate) sessions: Vec<String>,
+    /// Every command run in production, with its environment.
+    pub(crate) production_requests: Vec<(Vec<String>, Vec<String>)>,
     /// Driver options of volumes, as the engine reports them.
     pub(crate) volume_options: BTreeMap<String, BTreeMap<String, String>>,
     /// A creation the engine had accepted but not finished when the caller died.
@@ -112,6 +117,10 @@ pub(crate) struct FakeRuntime {
     pub(crate) databases: &'static str,
     /// Never answer an HTTP check, to interrupt a run after its snapshot.
     pub(crate) hang_on_http: bool,
+    /// `pg_dump` never returns, as when it waits for a lock.
+    pub(crate) hang_on_dump: bool,
+    /// Stopping a database session fails.
+    pub(crate) sessions_cannot_be_stopped: bool,
     /// Never finish this helper, to test cancellation.
     pub(crate) hang_on_copy: bool,
     pub(crate) state: Mutex<State>,
@@ -128,6 +137,8 @@ impl Default for FakeRuntime {
             data_root: "/var/lib/docker".into(),
             databases: r#"["app"]"#,
             hang_on_copy: false,
+            hang_on_dump: false,
+            sessions_cannot_be_stopped: false,
             hang_on_http: false,
             state: Mutex::new(State::default()),
         }
@@ -308,6 +319,12 @@ impl ContainerRuntime for FakeRuntime {
         let disrupted = self
             .disrupted_side
             .is_some_and(|side| id.contains(&format!("-{side}-")));
+        if PRODUCTION_CONTAINERS.contains(&id) {
+            return Ok(Some(ContainerState {
+                status: ContainerStatus::Running,
+                ..ContainerState::default()
+            }));
+        }
         Ok(self.state().containers.get(id).map(|spec| ContainerState {
             status: if disrupted {
                 ContainerStatus::Exited
@@ -352,7 +369,39 @@ impl ContainerRuntime for FakeRuntime {
 
     async fn exec(&self, id: &str, request: ExecRequest) -> RuntimeResult<ExecOutput> {
         if PRODUCTION_CONTAINERS.contains(&id) {
-            self.state().production_execs.push(request.command.clone());
+            let mut state = self.state();
+            state.production_execs.push(request.command.clone());
+            state
+                .production_requests
+                .push((request.command.clone(), request.env.clone()));
+        }
+        let program = request.command.first().map(String::as_str);
+        if self.hang_on_dump && program == Some("pg_dump") {
+            let name = request
+                .env
+                .iter()
+                .find_map(|e| e.strip_prefix("PGAPPNAME="))
+                .unwrap_or("pg_dump")
+                .to_owned();
+            self.state().sessions.push(name);
+            std::future::pending::<()>().await;
+        }
+        if let Some(sql) = request
+            .command
+            .iter()
+            .find(|a| a.contains("pg_terminate_backend"))
+        {
+            if self.sessions_cannot_be_stopped {
+                return Ok(ExecOutput {
+                    exit_code: 2,
+                    stderr: b"permission denied".to_vec(),
+                    ..ExecOutput::default()
+                });
+            }
+            let mut state = self.state();
+            let before = state.sessions.len();
+            state.sessions.retain(|s| !sql.contains(&format!("'{s}'")));
+            return ok(format!("{}\n", before - state.sessions.len()));
         }
         if let Some(path) = &request.stdout_file {
             std::fs::write(path, b"dump").map_err(|e| RuntimeError::Io {

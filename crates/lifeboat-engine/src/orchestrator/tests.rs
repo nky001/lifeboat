@@ -490,3 +490,94 @@ async fn audit_resume_refuses_a_snapshot_volume_it_did_not_create() {
         "{refused:?}"
     );
 }
+
+fn blocked_dump() -> FakeRuntime {
+    FakeRuntime {
+        hang_on_dump: true,
+        ..FakeRuntime::default()
+    }
+}
+
+fn open_sessions(fixture: &Fixture) -> Vec<String> {
+    fixture.runtime.state().sessions.clone()
+}
+
+#[tokio::test(start_paused = true)]
+async fn cancelling_stops_the_export_running_in_production() {
+    let fixture = fixture(blocked_dump());
+    let plan = plan(&fixture, CONFIG).await;
+    let cancel = CancellationToken::new();
+    let trigger = cancel.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        trigger.cancel();
+    });
+    let outcome = fixture
+        .engine
+        .execute(plan, run_id(), "{}", cancel)
+        .await
+        .unwrap();
+    assert_eq!(outcome.report.verdict, Verdict::Cancelled);
+    assert_eq!(open_sessions(&fixture), Vec::<String>::new());
+    assert!(outcome.cleanup.is_complete(), "{:?}", outcome.cleanup);
+    assert_production_untouched(&fixture.runtime);
+}
+
+#[tokio::test(start_paused = true)]
+async fn cleanup_stops_an_export_left_by_a_killed_run() {
+    let fixture = fixture(blocked_dump());
+    crash_after(&fixture, CONFIG).await;
+    assert_eq!(open_sessions(&fixture).len(), 1, "it outlives the caller");
+    fixture.engine.reconcile().unwrap();
+    let report = fixture.engine.cleanup(&run_id()).await.unwrap();
+    assert!(report.is_complete(), "{report:?}");
+    assert_eq!(open_sessions(&fixture), Vec::<String>::new());
+    assert_nothing_left(&fixture.runtime);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_session_that_cannot_be_stopped_is_reported() {
+    let fixture = fixture(FakeRuntime {
+        sessions_cannot_be_stopped: true,
+        ..blocked_dump()
+    });
+    crash_after(&fixture, CONFIG).await;
+    fixture.engine.reconcile().unwrap();
+    let report = fixture.engine.cleanup(&run_id()).await.unwrap();
+    assert!(
+        report
+            .failed
+            .iter()
+            .any(|f| f.contains("lifeboat/test-run")),
+        "{report:?}"
+    );
+    // Resources are still removed, and a later cleanup can try again.
+    assert_nothing_left(&fixture.runtime);
+    let again = fixture.engine.cleanup(&run_id()).await.unwrap();
+    assert!(!again.is_complete(), "{again:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn every_export_is_named_and_gives_up_on_locks() {
+    let fixture = fixture(FakeRuntime::default());
+    execute(&fixture).await;
+    let requests = fixture.runtime.state().production_requests.clone();
+    let exports: Vec<_> = requests
+        .iter()
+        .filter(|(command, _)| command[0].starts_with("pg_dump"))
+        .collect();
+    assert!(!exports.is_empty());
+    for (command, env) in exports {
+        assert!(
+            command.iter().any(|a| a == "--lock-wait-timeout=60000"),
+            "{command:?}"
+        );
+        assert_eq!(env, &["PGAPPNAME=lifeboat/test-run"], "{command:?}");
+    }
+    // A run that exported successfully asks production for nothing more.
+    assert!(
+        !requests
+            .iter()
+            .any(|(c, _)| c.iter().any(|a| a.contains("pg_terminate_backend")))
+    );
+}

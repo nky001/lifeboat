@@ -19,7 +19,11 @@ First release.
 - Resume, cancel and cleanup after interruption.
 - Terminal, JSON, HTML and JUnit reports.
 - Experimental adapters for Paperless-ngx and Immich.
-- Release packaging for x86-64 and ARM64.
 - Fail-closed safety checks: an allowlist of added capabilities, protected host
   paths and engine data refused, production volumes verified before they are
   read, and Lifeboat's own images pinned by digest.
+- Cancelled, failed and killed runs end their own database sessions, which
+  otherwise keep running in production. Exports give up on a locked table after
+  `snapshot.lock_wait_timeout_secs`.
+- Statically linked binaries that run on any Linux distribution, a five-minute
+  demo and a guide to running in production.

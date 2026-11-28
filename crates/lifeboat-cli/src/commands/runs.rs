@@ -122,7 +122,7 @@ fn print_cleanup(ui: &Ui, reports: &[(String, CleanupReport)]) -> Result<u8, Cli
                 ui.out(&format!("  left alone (ownership not proven): {item}"));
             }
             for item in &report.failed {
-                ui.out(&format!("  failed: {item}"));
+                ui.out(&format!("  failed: {}", lifeboat_report::printable(item)));
             }
         }
     }

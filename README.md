@@ -8,6 +8,9 @@ on the version you want. Then it compares them and tells you what the upgrade
 broke. Your live application is only ever read.
 
 [![CI](https://github.com/nky001/lifeboat/actions/workflows/ci.yml/badge.svg)](https://github.com/nky001/lifeboat/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/nky001/lifeboat)](https://github.com/nky001/lifeboat/releases)
+
+**[Install](docs/INSTALL.md)** · **[Try the five-minute demo](examples/demo/README.md)** · **[Use it in production](docs/PRODUCTION.md)**
 
 ---
 
@@ -137,16 +140,23 @@ vendor recommends. Each rehearsal starts from what production runs today.
 
 ### Install
 
-Build from source with stable Rust and a C compiler:
-
 ```sh
-git clone https://github.com/nky001/lifeboat
-cd lifeboat
-cargo install --path crates/lifeboat-cli --locked
+version=0.1.0
+name="lifeboat-$version-$(uname -m)-unknown-linux-musl"
+base="https://github.com/nky001/lifeboat/releases/download/v$version"
+curl -fL --remote-name-all "$base/$name.tar.gz" "$base/$name.tar.gz.sha256"
+sha256sum -c "$name.tar.gz.sha256" && tar -xzf "$name.tar.gz" &&
+  sudo install -m 0755 "$name/lifeboat" /usr/local/bin/lifeboat
 lifeboat doctor
 ```
 
-Release archives and removal steps are covered in [docs/INSTALL.md](docs/INSTALL.md).
+[docs/INSTALL.md](docs/INSTALL.md) covers verifying where the download came from,
+building from source and removing it.
+
+**Not ready to point it at your own system?** The
+[five-minute demo](examples/demo/README.md) creates a small app whose update
+hides books from users while every health check stays green, and shows Lifeboat
+catching it.
 
 ### Your first rehearsal
 
@@ -298,6 +308,10 @@ lifeboat runs cancel <run>     # stop a run from another terminal
 lifeboat cleanup <run>         # or: lifeboat cleanup --all
 ```
 
+If a run was killed, or you pressed Ctrl+C twice, run `lifeboat cleanup --all`
+straight away: a database export may still be running.
+[More](docs/PRODUCTION.md#cancelling-and-recovering).
+
 ## How it works
 
 ```mermaid
@@ -327,9 +341,12 @@ decisions behind it.
 
 ## Why it is safe to point at a live system
 
-- **It does not write to production.** No stopping, restarting, upgrading or
-  reconfiguring. Volumes are mounted read-only. The only commands run inside a
-  live container are `psql`, `pg_dump` and `pg_dumpall`, to read your database.
+- **It does not change your production data.** No stopping, restarting,
+  upgrading or reconfiguring. Volumes are mounted read-only. The only commands run
+  inside a live container are `psql`, `pg_dump` and `pg_dumpall`, to read your
+  database and, if a run is abandoned, to end Lifeboat's own database sessions.
+- **It gets out of the way.** An export that has to wait for a lock gives up after
+  a minute, and cancelling a run ends the export inside your database too.
 - **The test copies cannot reach anything.** No internet, no email, no webhooks,
   and no services on the host. A plain Docker `--internal` network is
   [not enough for this](docs/ARCHITECTURE.md#network-isolation), so Lifeboat uses
@@ -373,6 +390,7 @@ threat model before using it on systems that matter.
 | | |
 |---|---|
 | [Install and remove](docs/INSTALL.md) | [Configuration](docs/CONFIGURATION.md) |
+| [Running in production](docs/PRODUCTION.md) | [Five-minute demo](examples/demo/README.md) |
 | [Architecture](docs/ARCHITECTURE.md) | [Threat model](docs/THREAT_MODEL.md) |
 | [Writing adapters](docs/ADAPTERS.md) | [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | [Contributing](CONTRIBUTING.md) | [Security policy](SECURITY.md) |

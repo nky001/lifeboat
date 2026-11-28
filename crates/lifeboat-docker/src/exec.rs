@@ -82,6 +82,7 @@ impl DockerRuntime {
                 container,
                 CreateExecOptions {
                     cmd: Some(request.command),
+                    env: (!request.env.is_empty()).then_some(request.env),
                     user: request.user,
                     attach_stdin: Some(has_input),
                     attach_stdout: Some(true),

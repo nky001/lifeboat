@@ -45,6 +45,12 @@ After a deliberate change to report output, update the golden files with
 8. A bug fix comes with a test that fails without it.
 9. Documentation describes only what has been run.
 
+## Releasing
+
+Update the version in `Cargo.toml` and the changelog, then push a `vX.Y.Z` tag.
+The release workflow tests the packaged binaries and creates a **draft** release.
+Download one, check it as [INSTALL.md](docs/INSTALL.md) describes, then publish.
+
 ## Adapters
 
 See [docs/ADAPTERS.md](docs/ADAPTERS.md). New adapters start as `experimental`.

@@ -81,6 +81,9 @@ fn validate(config: &Config) -> Vec<String> {
             ));
         }
     }
+    if !(1..=3600).contains(&config.snapshot.lock_wait_timeout_secs) {
+        problems.push("snapshot.lock_wait_timeout_secs must be between 1 and 3600".into());
+    }
     if !(10..=86_400).contains(&config.rehearsal.startup_timeout_secs) {
         problems.push("rehearsal.startup_timeout_secs must be between 10 and 86400".into());
     }
@@ -177,6 +180,14 @@ mod tests {
             let reference = lifeboat_core::image::ImageRef::parse(&image).unwrap();
             let digest = reference.digest.unwrap_or_default();
             assert_eq!(digest.len(), "sha256:".len() + 64, "{image}");
+        }
+    }
+
+    #[test]
+    fn a_lock_wait_without_an_end_is_rejected() {
+        for bad in [0, 3601] {
+            let text = format!("version = 1\n[snapshot]\nlock_wait_timeout_secs = {bad}");
+            assert!(parse(&text).is_err(), "{bad}");
         }
     }
 

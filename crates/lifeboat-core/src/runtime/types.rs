@@ -154,6 +154,8 @@ pub enum ExecInput {
 pub struct ExecRequest {
     /// Program and arguments.
     pub command: Vec<String>,
+    /// Extra environment variables, as `NAME=value`. Never for credentials.
+    pub env: Vec<String>,
     /// User to run as.
     pub user: Option<String>,
     /// Standard input.
@@ -175,6 +177,7 @@ impl ExecRequest {
     {
         Self {
             command: command.into_iter().map(Into::into).collect(),
+            env: Vec::new(),
             user: None,
             stdin: ExecInput::None,
             stdout_file: None,

@@ -12,10 +12,10 @@ jobs:
     strategy:
       matrix:
         include:
-          - runner: ubuntu-22.04
-            target: x86_64-unknown-linux-gnu
-          - runner: ubuntu-22.04-arm
-            target: aarch64-unknown-linux-gnu
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -23,16 +23,23 @@ jobs:
       attestations: write
     steps:
       - uses: actions/checkout@v4
-      - run: rustup show
-      - run: cargo test --workspace --locked
-      - run: cargo build --release --locked -p lifeboat-cli
-      - name: Package
+      - name: Toolchain
         run: |
-          name="lifeboat-${GITHUB_REF_NAME}-${{ matrix.target }}"
-          mkdir -p "dist/$name"
-          cp target/release/lifeboat README.md LICENSE CHANGELOG.md "dist/$name/"
-          tar -C dist -czf "dist/$name.tar.gz" "$name"
-          (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          rustup show
+          rustup target add ${{ matrix.target }}
+      - name: The tag must match the version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          test "v$version" = "$GITHUB_REF_NAME"
+      - run: cargo test --workspace --locked
+      - run: scripts/package.sh ${{ matrix.target }}
+      - name: The packaged binary passes the end-to-end suite
+        run: |
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          tar -C "$RUNNER_TEMP/unpacked" --strip-components=1 -xzf dist/*.tar.gz
+          LIFEBOAT="$RUNNER_TEMP/unpacked/lifeboat" bash tests/e2e/run.sh
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: dist/*.tar.gz
@@ -51,6 +58,6 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "Lifeboat $GITHUB_REF_NAME" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

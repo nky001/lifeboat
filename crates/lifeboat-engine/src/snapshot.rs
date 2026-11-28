@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::consistency::{CaptureFacts, classify};
 use crate::plan::{Consumer, Plan, SourceOrigin};
+use crate::production::{self, Session};
 use crate::provision::Provisioner;
 use crate::{EngineError, EngineResult};
 
@@ -310,7 +311,8 @@ pub(crate) async fn capture(
     check_disk(provisioner, plan, helper_image, &measured).await?;
 
     let writers_before = plan.running_writers();
-    let (databases, roles) = dump_databases(provisioner, plan, &dir, progress, &mut access).await?;
+    let (databases, roles) =
+        dump_databases(provisioner, plan, run_dir, progress, &mut access).await?;
 
     let mut sources = Vec::new();
     for (index, (source, (single_file, bytes))) in plan.sources.iter().zip(measured).enumerate() {
@@ -451,6 +453,18 @@ async fn currently_running_writers(
         .collect())
 }
 
+/// Says in plain words why an export failed, where PostgreSQL's wording would
+/// not.
+fn explain(stderr: &str) -> Option<&'static str> {
+    let gave_up = stderr.contains("LOCK TABLE")
+        && (stderr.contains("statement timeout") || stderr.contains("lock timeout"));
+    gave_up.then_some(
+        "gave up waiting for a table lock, probably held by a schema migration or a \
+         long transaction. Run again when it has finished, or raise \
+         snapshot.lock_wait_timeout_secs.",
+    )
+}
+
 async fn production_exec(
     provisioner: Provisioner<'_>,
     container: &str,
@@ -459,10 +473,12 @@ async fn production_exec(
     let program = request.command.first().cloned().unwrap_or_default();
     let output = provisioner.runtime.exec(container, request).await?;
     if output.exit_code != 0 {
+        let stderr = output.stderr_text();
+        let explanation = explain(&stderr).map_or_else(String::new, |e| format!("{e}\n"));
         return Err(EngineError::Blocked(format!(
-            "{program} on the production database failed ({}): {}",
+            "{program} on the production database failed ({}): {explanation}{}",
             output.exit_code,
-            output.stderr_text().trim()
+            stderr.trim()
         )));
     }
     Ok(output.stdout_text())
@@ -471,10 +487,19 @@ async fn production_exec(
 async fn dump_databases(
     provisioner: Provisioner<'_>,
     plan: &Plan,
-    dir: &Path,
+    run_dir: &Path,
     progress: &(dyn Fn(&str) + Sync),
     access: &mut Vec<String>,
 ) -> EngineResult<(Vec<DatabaseDump>, Vec<RolesDump>)> {
+    let dir = directory(run_dir);
+    let run = provisioner.run;
+    // An export waiting for a lock holds the locks it already has, which can
+    // stall production behind it. Better to give up.
+    let lock_wait = format!(
+        "--lock-wait-timeout={}",
+        plan.config.snapshot.lock_wait_timeout_secs * 1000
+    );
+    let mut sessions = Vec::new();
     let mut dumps = Vec::new();
     let mut roles = Vec::new();
     for (service_index, planned) in plan.databases().enumerate() {
@@ -489,22 +514,32 @@ async fn dump_databases(
                 EngineError::Blocked(format!("production database {service} is not running"))
             })?;
         let target = PostgresTarget::from_service(&planned.service);
+        sessions.push(Session {
+            service: service.clone(),
+            container: container.clone(),
+            user: target.user.clone(),
+            database: target.database.clone(),
+        });
+        production::record(run_dir, &sessions)?;
 
         // Every non-template database, so that none is silently left out.
-        let mut list = ExecRequest::new([
-            "psql",
-            "--no-psqlrc",
-            "--no-password",
-            "--tuples-only",
-            "--no-align",
-            "--username",
-            &target.user,
-            "--dbname",
-            &target.database,
-            "--command",
-            "SELECT json_agg(datname ORDER BY datname) FROM pg_database \
+        let mut list = production::request(
+            run,
+            [
+                "psql",
+                "--no-psqlrc",
+                "--no-password",
+                "--tuples-only",
+                "--no-align",
+                "--username",
+                &target.user,
+                "--dbname",
+                &target.database,
+                "--command",
+                "SELECT json_agg(datname ORDER BY datname) FROM pg_database \
              WHERE NOT datistemplate AND datallowconn",
-        ]);
+            ],
+        );
         list.timeout = Duration::from_secs(60);
         let listed = production_exec(provisioner, &container, list).await?;
         let names: Vec<String> = serde_json::from_str(listed.trim())
@@ -514,15 +549,19 @@ async fn dump_databases(
         progress(&format!("exporting roles of {service}"));
         let roles_file = format!("roles-{service_index}.sql");
         let _ = std::fs::remove_file(dir.join(&roles_file));
-        let mut globals = ExecRequest::new([
-            "pg_dumpall",
-            "--roles-only",
-            "--no-password",
-            "--username",
-            &target.user,
-            "--database",
-            &target.database,
-        ]);
+        let mut globals = production::request(
+            run,
+            [
+                "pg_dumpall",
+                "--roles-only",
+                &lock_wait,
+                "--no-password",
+                "--username",
+                &target.user,
+                "--database",
+                &target.database,
+            ],
+        );
         globals.stdout_file = Some(dir.join(&roles_file));
         globals.timeout = Duration::from_secs(300);
         production_exec(provisioner, &container, globals).await?;
@@ -544,15 +583,19 @@ async fn dump_databases(
                     "database name {database:?} cannot be passed safely"
                 )));
             }
-            let mut dump = ExecRequest::new([
-                "pg_dump",
-                "--format=custom",
-                "--no-password",
-                "--username",
-                &target.user,
-                "--dbname",
-                database,
-            ]);
+            let mut dump = production::request(
+                run,
+                [
+                    "pg_dump",
+                    "--format=custom",
+                    &lock_wait,
+                    "--no-password",
+                    "--username",
+                    &target.user,
+                    "--dbname",
+                    database,
+                ],
+            );
             dump.stdout_file = Some(path.clone());
             dump.timeout = DUMP_TIMEOUT;
             production_exec(provisioner, &container, dump).await?;
@@ -567,6 +610,8 @@ async fn dump_databases(
             });
         }
     }
+    // Every export finished, so nothing is left running.
+    production::forget(run_dir)?;
     Ok((dumps, roles))
 }
 
@@ -601,6 +646,24 @@ mod tests {
         assert_eq!(required_bytes(100, false, 5), 205);
         assert_eq!(required_bytes(100, true, 5), 305);
         assert_eq!(required_bytes(u64::MAX, true, 5), u64::MAX);
+    }
+
+    #[test]
+    fn a_lock_wait_that_gave_up_is_explained() {
+        // As printed by pg_dump 16, which implements its lock limit with a
+        // statement timeout.
+        let real = "pg_dump: error: query failed: ERROR:  canceling statement due to \
+                    statement timeout\npg_dump: detail: Query was: LOCK TABLE \
+                    public.documents IN ACCESS SHARE MODE";
+        assert!(explain(real).is_some_and(|m| m.contains("table lock")));
+        let other = real.replace("statement timeout", "lock timeout");
+        assert!(explain(&other).is_some());
+        assert_eq!(explain("pg_dump: error: permission denied"), None);
+        // A timeout on anything but taking a lock is not a lock problem.
+        assert_eq!(
+            explain("ERROR:  canceling statement due to statement timeout"),
+            None
+        );
     }
 
     #[test]

@@ -53,6 +53,38 @@ jobs:
       - run: cargo build --locked
       - run: LIFEBOAT="$PWD/target/debug/lifeboat" bash tests/e2e/run.sh
 
+  demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show
+      - run: cargo build --locked
+      - run: LIFEBOAT="$PWD/target/debug/lifeboat" bash tests/demo.sh
+
+  # What a release ships: it has to start on distributions older and unlike the
+  # one it was built on.
+  portable-binary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+          rustup show
+          rustup target add x86_64-unknown-linux-musl
+      - run: scripts/package.sh x86_64-unknown-linux-musl
+      - name: Run it on other distributions
+        run: |
+          mkdir -p "$RUNNER_TEMP/unpacked"
+          tar -C "$RUNNER_TEMP/unpacked" --strip-components=1 -xzf dist/*.tar.gz
+          for image in debian:11-slim ubuntu:20.04 alpine:3.20 rockylinux:9-minimal; do
+            echo "== $image"
+            docker run --rm -v "$RUNNER_TEMP/unpacked:/opt/lifeboat:ro" "$image"               /opt/lifeboat/lifeboat --version
+          done
+
   supply-chain:
     runs-on: ubuntu-24.04
     steps:

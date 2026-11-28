@@ -3,7 +3,33 @@
 Requirements: Linux x86-64 or ARM64, Docker Engine 28.0 or newer with the Compose
 plugin, and permission to use the Docker socket.
 
-## From source
+## Download a release
+
+Releases are single, statically linked binaries for x86-64 and ARM64, so the same
+file runs on any Linux distribution.
+
+```sh
+version=0.1.0
+name="lifeboat-$version-$(uname -m)-unknown-linux-musl"
+base="https://github.com/nky001/lifeboat/releases/download/v$version"
+curl -fL --remote-name-all "$base/$name.tar.gz" "$base/$name.tar.gz.sha256"
+sha256sum -c "$name.tar.gz.sha256"
+tar -xzf "$name.tar.gz"
+sudo install -m 0755 "$name/lifeboat" /usr/local/bin/lifeboat
+lifeboat doctor
+```
+
+Stop if `sha256sum` does not print `OK`. A checksum from the same place as the
+archive only detects damage. To check that the archive was built by this
+repository's release workflow, use the GitHub CLI:
+
+```sh
+gh attestation verify "$name.tar.gz" --repo nky001/lifeboat
+```
+
+Nothing here runs a script from the network.
+
+## Build from source
 
 With Rust stable and a C compiler:
 
@@ -12,30 +38,7 @@ cargo install --path crates/lifeboat-cli --locked
 lifeboat doctor
 ```
 
-## From a release archive
-
-No release has been published yet. Archives are built with
-`scripts/package.sh <target>` and, once published, by the release workflow.
-
-Download the archive and its `.sha256` file, check it, look at what is inside, and
-copy one binary. Nothing here runs a script from the network.
-
-```sh
-sha256sum --check lifeboat-<version>-<target>.tar.gz.sha256
-tar -tzf lifeboat-<version>-<target>.tar.gz
-tar -xzf lifeboat-<version>-<target>.tar.gz
-sudo install -m 0755 lifeboat-<version>-<target>/lifeboat /usr/local/bin/lifeboat
-lifeboat doctor
-```
-
-A checksum from the same place as the archive only detects corruption. Releases
-built by the workflow also carry a build provenance attestation:
-
-```sh
-gh attestation verify lifeboat-<version>-<target>.tar.gz --repo nky001/lifeboat
-```
-
-The binaries are dynamically linked against glibc.
+`scripts/package.sh` builds the same archive a release contains.
 
 ## Shell completion
 

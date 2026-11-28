@@ -173,12 +173,23 @@ impl Consistency {
 }
 
 /// Capture requirements.
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct SnapshotConfig {
     /// The weakest acceptable classification. A capture that cannot reach it
     /// blocks the run; Lifeboat never stops production to reach it.
     pub require: Consistency,
+    /// How long an export waits for a table lock in production before giving up.
+    pub lock_wait_timeout_secs: u64,
+}
+
+impl Default for SnapshotConfig {
+    fn default() -> Self {
+        Self {
+            require: Consistency::default(),
+            lock_wait_timeout_secs: 60,
+        }
+    }
 }
 
 /// Images Lifeboat runs for its own work.

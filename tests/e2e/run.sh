@@ -360,6 +360,83 @@ if wanted commands; then
   check_invariants
 fi
 
+# Another session holds a table, as a schema migration would, so that the export
+# is still running when the rehearsal is stopped.
+hold_table() {
+  compose exec -T -d -e PGAPPNAME=e2e-lock db psql -U docs -d docs -c \
+    "begin; lock table documents in access exclusive mode; select pg_sleep(600)"
+  for _ in $(seq 1 50); do
+    [ "$(sql "select count(*) from pg_locks where mode = 'AccessExclusiveLock' and granted and relation = 'documents'::regclass")" = 1 ] && return 0
+    sleep 0.2
+  done
+  bad "could not lock the table"
+}
+release_table() {
+  sql "select pg_terminate_backend(pid) from pg_stat_activity where application_name = 'e2e-lock'" >/dev/null
+}
+sql() { compose exec -T db psql -U docs -d docs -Atc "$1"; }
+# Connections Lifeboat has open in the production database.
+lifeboat_sessions() {
+  sql "select count(*) from pg_stat_activity where application_name like 'lifeboat/%' or application_name like 'pg_dump%'"
+}
+await_export() { # log-file
+  start_and_await "$1" "exporting database docs of db" lbe2e-app:2.0 || return 1
+  for _ in $(seq 1 100); do
+    [ "$(lifeboat_sessions)" -ge 1 ] && return 0
+    sleep 0.2
+  done
+  return 1
+}
+
+if wanted release-cancel; then
+  say "cancelling during an export stops it in production"
+  hold_table
+  if await_export "$WORK/rc.log"; then
+    ok "the export is waiting in production"
+    kill -INT "$CHECK_PID"
+    wait "$CHECK_PID"
+    expect "exit code" 4 $?
+    expect "no Lifeboat session left in production" 0 "$(lifeboat_sessions)"
+  else
+    bad "the export never started"
+    tail -20 "$WORK/rc.log"
+  fi
+  release_table
+  check_invariants
+fi
+
+if wanted release-kill; then
+  say "cleanup stops an export left behind by a killed run"
+  hold_table
+  if await_export "$WORK/rk.log"; then
+    kill -KILL "$CHECK_PID"
+    wait "$CHECK_PID" 2>/dev/null
+    expect "the export outlives the killed process" 1 "$(lifeboat_sessions)"
+    lifeboat cleanup --all >"$WORK/rk-cleanup.txt" 2>&1 && ok "cleanup --all" ||
+      { bad "cleanup"; cat "$WORK/rk-cleanup.txt"; }
+    expect "no Lifeboat session left in production" 0 "$(lifeboat_sessions)"
+  else
+    bad "the export never started"
+    tail -20 "$WORK/rk.log"
+  fi
+  release_table
+  check_invariants
+fi
+
+if wanted lock-timeout; then
+  say "an export gives up on a locked table instead of waiting"
+  variant lock 's/^\[rehearsal\]$/[snapshot]\nlock_wait_timeout_secs = 3\n\n[rehearsal]/'
+  hold_table
+  (cd "$WORK/stack" && timeout 180 "$LIFEBOAT" --state-dir "$STATE" --config lifeboat.lock.toml \
+    check --candidate web=lbe2e-app:2.0 --yes --json >"$WORK/lock.json" 2>"$WORK/lock.log")
+  expect "exit code" 3 $?
+  grep -q "gave up waiting for a table lock" "$WORK/lock.json" && ok "says a lock was in the way" ||
+    { bad "unexpected reason"; tail -15 "$WORK/lock.log"; }
+  expect "no Lifeboat session left in production" 0 "$(lifeboat_sessions)"
+  release_table
+  check_invariants
+fi
+
 # Last: it restarts the engine, which also stops the disposable production.
 if wanted daemon-restart; then
   say "the Docker daemon restarts during a run"

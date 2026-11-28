@@ -27,6 +27,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::isolation;
 use crate::plan::{Plan, resolve_images};
+use crate::production::{self, Stopped};
 use crate::provision::{CleanupReport, Provisioner, cleanup_run};
 use crate::rehearsal::{self, Context, ToolImages};
 use crate::snapshot::{self, Snapshot};
@@ -199,6 +200,10 @@ impl Engine {
                     source.volume
                 )));
             }
+        }
+        let sessions = self.stop_production_sessions(&run).await;
+        if !sessions.stuck.is_empty() {
+            return Err(EngineError::Blocked(sessions.stuck.join("; ")));
         }
         let leftovers = cleanup_run(self.provisioner(&run), &|p| p.starts_with("snap-")).await?;
         if !leftovers.is_complete() {
@@ -433,7 +438,9 @@ impl Engine {
         self.enter(&run, RunState::Cleaning, "removing rehearsal resources")?;
         let retain = plan.config.rehearsal.keep_on_failure && verdict != Verdict::Pass;
         let run_dir = self.journal.run_dir(&run)?;
-        let cleanup = if retain {
+        // First, and even when the rehearsal is kept: this one is in production.
+        let sessions = self.stop_production_sessions(&run).await;
+        let mut cleanup = if retain {
             CleanupReport::default()
         } else {
             let report = cleanup_run(self.provisioner(&run), &|_| false).await?;
@@ -442,6 +449,7 @@ impl Engine {
             }
             report
         };
+        cleanup.failed.extend(sessions.stuck);
 
         let mut production_access = vec![format!(
             "listed the containers of project {} and inspected images",
@@ -450,6 +458,9 @@ impl Engine {
         if let Some(snapshot) = &gathered.snapshot {
             production_access.extend(snapshot.production_access.iter().cloned());
         }
+        production_access.extend(sessions.ended.iter().map(|service| {
+            format!("ended Lifeboat's own unfinished database sessions in {service}")
+        }));
 
         self.enter(&run, terminal, verdict.as_str())?;
         self.journal
@@ -527,6 +538,21 @@ impl Engine {
         })
     }
 
+    /// Ends database sessions a run left open in production. Never fails the
+    /// caller: whatever cannot be ended is returned, to be shown to the user.
+    async fn stop_production_sessions(&self, run: &RunId) -> Stopped {
+        let stopped = match self.journal.run_dir(run) {
+            Ok(dir) => production::stop(self.runtime.as_ref(), &dir, run).await,
+            Err(error) => Err(error.into()),
+        };
+        stopped.unwrap_or_else(|error| Stopped {
+            ended: Vec::new(),
+            stuck: vec![format!(
+                "database sessions of run {run} could not be checked: {error}"
+            )],
+        })
+    }
+
     /// Requests cancellation. A live run stops itself; an orphaned one is cleaned
     /// up here.
     pub async fn cancel(&self, run: &RunId) -> EngineResult<Option<CleanupReport>> {
@@ -541,10 +567,12 @@ impl Engine {
     pub async fn cleanup(&self, run: &RunId) -> EngineResult<CleanupReport> {
         let record = self.journal.run(run)?;
         let _running = self.journal.lock_run(run)?;
-        let report = cleanup_run(self.provisioner(run), &|_| false).await?;
+        let sessions = self.stop_production_sessions(run).await;
+        let mut report = cleanup_run(self.provisioner(run), &|_| false).await?;
         if report.is_complete() {
             remove_snapshot_files(&self.journal.run_dir(run)?)?;
         }
+        report.failed.extend(sessions.stuck);
         if !record.state.is_terminal() && report.is_complete() {
             self.journal
                 .transition(run, RunState::Cancelled, "cleaned up by request")?;

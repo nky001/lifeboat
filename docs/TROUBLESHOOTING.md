@@ -17,6 +17,8 @@ a next step. `-v` or `LIFEBOAT_LOG=debug` adds diagnostics.
 | `INCONCLUSIVE`, "fails on the current version too" | The check or app is already unhealthy | Fix the baseline, or make that check optional |
 | `... on the production database failed` | The local socket requires a password, or an unusual image | Not supported yet |
 | PostgreSQL service not recognized | Custom image name | `[services.<name>] role = "postgres"` |
+| `BLOCKED`: `gave up waiting for a table lock` | A migration or long transaction holds a table lock | Run again when it has finished, or raise `snapshot.lock_wait_timeout_secs` |
+| `database session lifeboat/... may still be running` | Lifeboat could not end its own export | Fix the reported error and run `lifeboat cleanup <run>` again, or end it with `pg_terminate_backend` |
 | A run shows `INTERRUPTED` | The process died | `lifeboat runs resume <run>` or `lifeboat cleanup <run>` |
 | Cleanup reports "ownership not proven" | A resource has a journaled name but not the labels | Inspect it yourself; Lifeboat will not delete it |
 

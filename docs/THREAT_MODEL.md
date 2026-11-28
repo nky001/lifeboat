@@ -71,14 +71,20 @@ socket is never mounted into any container Lifeboat creates.
 | Concurrent runs on one deployment | Lock per project | `a_second_run_against_the_same_deployment_is_refused` |
 | Outside interference read as an application failure | The idle probe must still be running after evidence is collected, else the run is BLOCKED | unit test, e2e `disrupt-candidate`, `daemon-restart` |
 | A credential under an innocent name leaking | Every value from `environment_from_host` is redacted whatever its name | `values_supplied_from_the_host_are_always_redacted` |
+| An abandoned export carrying on in production | Connections are named after the run and recorded before they open; cancel, failure and `cleanup` terminate them and confirm they are gone | unit tests, e2e `release-cancel`, `release-kill` |
+| An export stalling production behind a lock | `pg_dump` gives up after `lock_wait_timeout_secs` | e2e `lock-timeout` |
 | Silent version drift | Content IDs; resume fingerprint | unit test |
 
 ## Residual risks and limitations
 
 - **Production load.** `pg_dump` and file copies consume production I/O and CPU.
   `pg_dump` holds `ACCESS SHARE` locks, which block schema changes while it runs.
+- **Abandoned sessions.** If Lifeboat is killed, or interrupted twice, an export
+  keeps running until `lifeboat cleanup` or until it finishes. If the state
+  directory is lost, find it by its `lifeboat/` application name.
 - **Production exec.** Capture runs `psql`, `pg_dumpall` and `pg_dump` **inside**
-  the production database container. They only read, but they are processes in
+  the production database container. They only read data, and the one other thing
+  they do is terminate Lifeboat's own sessions. They are still processes in
   production.
 - **Same engine.** Rehearsals compete with production for the host's resources.
   Limits cap each container, not the total. Prefer a quiet period.

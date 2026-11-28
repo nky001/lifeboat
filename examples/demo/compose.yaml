@@ -1,0 +1,40 @@
+# The pretend "production" deployment of the demo. It publishes no ports, and its
+# password protects nothing but the made-up data below.
+name: lifeboat-demo
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: shelf
+      POSTGRES_PASSWORD: demo-only-password
+      POSTGRES_DB: shelf
+    volumes:
+      - books:/var/lib/postgresql/data
+      - ./seed.sql:/docker-entrypoint-initdb.d/seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U shelf"]
+      interval: 2s
+      retries: 30
+
+  app:
+    image: lifeboat-demo/shelf:1.0
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_USER: shelf
+      DB_PASSWORD: demo-only-password
+      DB_NAME: shelf
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+      interval: 2s
+      retries: 15
+
+volumes:
+  books:
