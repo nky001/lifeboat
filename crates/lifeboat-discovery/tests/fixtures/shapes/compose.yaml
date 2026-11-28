@@ -1,0 +1,53 @@
+name: shapes
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: legacy-db-name
+    environment:
+      POSTGRES_PASSWORD: "pa$$word-with-dollar"
+      POSTGRES_USER: app
+      POSTGRES_DB: app
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app"]
+      interval: 5s
+      timeout: 1m30s
+      retries: 5
+      start_period: 500ms
+  web:
+    image: ghcr.io/example/web:1.2.3
+    command: sh -c "echo $$HOME"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      - DBHOST=db
+      - UNSET_VALUE
+    ports:
+      - "127.0.0.1:8080:80"
+      - "9000"
+    volumes:
+      - ./media:/srv/media
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - /var/cache/anon
+    tmpfs:
+      - /tmp/scratch
+    shm_size: 128mb
+    extra_hosts:
+      - "mail.internal:10.0.0.5"
+    secrets:
+      - api_key
+    devices:
+      - /dev/ttyUSB0:/dev/ttyUSB0
+    cap_add: [NET_ADMIN]
+    networks:
+      default:
+        aliases: [frontend]
+    ulimits:
+      nofile: 1024
+volumes:
+  pgdata:
+secrets:
+  api_key:
+    file: ./api_key.txt

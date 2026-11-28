@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="lifeboat:lbpl" tests="16" failures="9" errors="0" skipped="0" timestamp="2026-11-27T19:38:09.014140799Z">
+  <testcase classname="lifeboat" name="verdict"><failure message="4 blocking problem(s) were observed. First: webserver becomes ready and stays ready — passed before, fails after."/></testcase>
+  <testcase classname="lifeboat.checks.Infrastructure" name="infra:broker:ready"></testcase>
+  <testcase classname="lifeboat.checks.Infrastructure" name="infra:broker:stable"></testcase>
+  <testcase classname="lifeboat.checks.Infrastructure" name="infra:db:ready"></testcase>
+  <testcase classname="lifeboat.checks.Infrastructure" name="infra:db:stable"></testcase>
+  <testcase classname="lifeboat.checks.Database" name="db:db:readable"></testcase>
+  <testcase classname="lifeboat.checks.Infrastructure" name="infra:webserver:ready"><failure message="stopped with exit code 1 after 3 restarts"/></testcase>
+  <testcase classname="lifeboat.checks.Infrastructure" name="infra:webserver:stable"><failure message="restarts: 3, killed for memory: false"/></testcase>
+  <testcase classname="lifeboat.checks.Infrastructure" name="infra:webserver:fatal-log"></testcase>
+  <testcase classname="lifeboat.checks.Database" name="sql:paperless.document-count"></testcase>
+  <testcase classname="lifeboat.checks.Application" name="http:paperless.login-page"><failure message="request failed (curl exit 6): curl: (6) Could not resolve host: webserver"/></testcase>
+  <testcase classname="lifeboat.checks.Application" name="http:documents-api"><failure message="request failed (curl exit 6): curl: (6) Could not resolve host: webserver"/></testcase>
+  <testcase classname="lifeboat.findings.Infrastructure" name="webserver becomes ready and stays ready — passed before, fails after"><failure message="candidate: stopped with exit code 1 after 3 restarts"/></testcase>
+  <testcase classname="lifeboat.findings.Infrastructure" name="webserver runs without crashes or OOM kills — passed before, fails after"><failure message="candidate: restarts: 3, killed for memory: false"/></testcase>
+  <testcase classname="lifeboat.findings.Application" name="GET webserver:8000/accounts/login/ — passed before, fails after"><failure message="candidate: request failed (curl exit 6): curl: (6) Could not resolve host: webserver"/></testcase>
+  <testcase classname="lifeboat.findings.Application" name="GET webserver:8000/api/documents/?page_size=1 — passed before, fails after"><failure message="candidate: request failed (curl exit 6): curl: (6) Could not resolve host: webserver"/></testcase>
+</testsuite>

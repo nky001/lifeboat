@@ -1,0 +1,2572 @@
+{
+  "schema_version": "1.0",
+  "lifeboat_version": "0.1.0",
+  "run_id": "20261127193809-5699e3",
+  "project": "lbpl",
+  "started_at": "2026-11-27T19:38:09.014140799Z",
+  "finished_at": "2026-11-27T19:43:34.590660614Z",
+  "verdict": "FAIL",
+  "summary": "4 blocking problem(s) were observed. First: webserver becomes ready and stays ready — passed before, fails after.",
+  "services": [
+    {
+      "service": "broker",
+      "current": "redis:7-alpine",
+      "current_id": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+      "candidate": "redis:7-alpine",
+      "candidate_id": "sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe"
+    },
+    {
+      "service": "db",
+      "current": "postgres:16",
+      "current_id": "sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a",
+      "candidate": "postgres:16",
+      "candidate_id": "sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a"
+    },
+    {
+      "service": "webserver",
+      "current": "ghcr.io/paperless-ngx/paperless-ngx:2.18.4",
+      "current_id": "sha256:3421ebe06ed27662d014046cf5089e612de853aae0c676a2bc72f73b38080e57",
+      "candidate": "ghcr.io/paperless-ngx/paperless-ngx:3.5.1",
+      "candidate_id": "sha256:8508853b8a0f8394074260957d0be186c8c64f346973b24a7583de4580f306b9"
+    }
+  ],
+  "excluded_services": [],
+  "adapters": [
+    "paperless-ngx on webserver (experimental)"
+  ],
+  "environment": {
+    "engine_version": "29.10.1",
+    "architecture": "amd64",
+    "strategy": "sequential"
+  },
+  "consistency": {
+    "classification": "best-effort",
+    "reasons": [
+      "files were copied while broker, webserver could write; copied files may not match each other or the database export",
+      "writers outside this Compose project cannot be detected and are assumed absent"
+    ]
+  },
+  "preflight": [
+    {
+      "severity": "warning",
+      "code": "mount-skipped",
+      "service": "webserver",
+      "message": "mount webserver:/usr/src/paperless/consume is left empty by configuration",
+      "remediation": "Results do not cover behaviour that depends on this data."
+    }
+  ],
+  "isolation": [
+    "network is internal with no host-side bridge address",
+    "no IPv4 or IPv6 default route",
+    "outbound IPv4 and IPv6 connections fail",
+    "external and host DNS names do not resolve"
+  ],
+  "coverage": {
+    "categories": [
+      {
+        "category": "infrastructure",
+        "evaluated": 7,
+        "unavailable": 0,
+        "mandatory": 7
+      },
+      {
+        "category": "database",
+        "evaluated": 4,
+        "unavailable": 0,
+        "mandatory": 3
+      },
+      {
+        "category": "application",
+        "evaluated": 2,
+        "unavailable": 0,
+        "mandatory": 2
+      },
+      {
+        "category": "files",
+        "evaluated": 3,
+        "unavailable": 0,
+        "mandatory": 1
+      }
+    ],
+    "not_verified": [
+      "Row values: only schema and row counts are compared, not cell contents.",
+      "External services: all outbound traffic is blocked, so integrations are untested.",
+      "Anything not named by a check, including background jobs and user interfaces."
+    ]
+  },
+  "findings": [
+    {
+      "kind": "regression",
+      "category": "infrastructure",
+      "blocking": true,
+      "title": "webserver becomes ready and stays ready — passed before, fails after",
+      "evidence": "candidate: stopped with exit code 1 after 3 restarts",
+      "remediation": null
+    },
+    {
+      "kind": "regression",
+      "category": "infrastructure",
+      "blocking": true,
+      "title": "webserver runs without crashes or OOM kills — passed before, fails after",
+      "evidence": "candidate: restarts: 3, killed for memory: false",
+      "remediation": null
+    },
+    {
+      "kind": "regression",
+      "category": "application",
+      "blocking": true,
+      "title": "GET webserver:8000/accounts/login/ — passed before, fails after",
+      "evidence": "candidate: request failed (curl exit 6): curl: (6) Could not resolve host: webserver",
+      "remediation": null
+    },
+    {
+      "kind": "regression",
+      "category": "application",
+      "blocking": true,
+      "title": "GET webserver:8000/api/documents/?page_size=1 — passed before, fails after",
+      "evidence": "candidate: request failed (curl exit 6): curl: (6) Could not resolve host: webserver",
+      "remediation": null
+    },
+    {
+      "kind": "change-for-review",
+      "category": "files",
+      "blocking": false,
+      "title": "3 unprotected files are changed after the upgrade",
+      "evidence": "webserver:/usr/src/paperless/data/celerybeat-schedule.db, webserver:/usr/src/paperless/data/log/celery.log, webserver:/usr/src/paperless/data/log/paperless.log",
+      "remediation": null
+    },
+    {
+      "kind": "documented-requirement",
+      "category": "application",
+      "blocking": false,
+      "title": "Paperless-ngx: documented upgrade path",
+      "evidence": "Upgrading to v3 is only supported from 2.20.15; upgrade to 2.20.15 first. Current version: 2.18.4; candidate: 3.5.1.",
+      "remediation": "See https://docs.paperless-ngx.com/migration-v3/"
+    }
+  ],
+  "baseline": {
+    "checks": [
+      {
+        "id": "infra:broker:ready",
+        "category": "infrastructure",
+        "title": "broker becomes ready and stays ready",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "running",
+        "measurements": []
+      },
+      {
+        "id": "infra:broker:stable",
+        "category": "infrastructure",
+        "title": "broker runs without crashes or OOM kills",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "restarts: 0, killed for memory: false",
+        "measurements": []
+      },
+      {
+        "id": "infra:db:ready",
+        "category": "infrastructure",
+        "title": "db becomes ready and stays ready",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "running, healthy",
+        "measurements": []
+      },
+      {
+        "id": "infra:db:stable",
+        "category": "infrastructure",
+        "title": "db runs without crashes or OOM kills",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "restarts: 0, killed for memory: false",
+        "measurements": []
+      },
+      {
+        "id": "db:db:readable",
+        "category": "database",
+        "title": "db: every table can be read and counted",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "67 tables, 505 rows in paperless",
+        "measurements": []
+      },
+      {
+        "id": "infra:webserver:ready",
+        "category": "infrastructure",
+        "title": "webserver becomes ready and stays ready",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "running, healthy",
+        "measurements": []
+      },
+      {
+        "id": "infra:webserver:stable",
+        "category": "infrastructure",
+        "title": "webserver runs without crashes or OOM kills",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "restarts: 0, killed for memory: false",
+        "measurements": []
+      },
+      {
+        "id": "infra:webserver:fatal-log",
+        "category": "infrastructure",
+        "title": "webserver logs no known fatal error",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "none of 5 known patterns in the collected log tail",
+        "measurements": []
+      },
+      {
+        "id": "sql:paperless.document-count",
+        "category": "database",
+        "title": "SQL check paperless.document-count",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "result \"12\"",
+        "measurements": [
+          {
+            "name": "result",
+            "value": 12,
+            "rule": "not_decreased"
+          }
+        ]
+      },
+      {
+        "id": "http:paperless.login-page",
+        "category": "application",
+        "title": "GET webserver:8000/accounts/login/",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "status 200",
+        "measurements": []
+      },
+      {
+        "id": "http:documents-api",
+        "category": "application",
+        "title": "GET webserver:8000/api/documents/?page_size=1",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "status 200",
+        "measurements": [
+          {
+            "name": "accessible documents",
+            "value": 12,
+            "rule": "not_decreased"
+          }
+        ]
+      }
+    ],
+    "databases": {
+      "db": {
+        "tables": {
+          "public.account_emailaddress": {
+            "columns": {
+              "email": "character varying(254)",
+              "id": "integer",
+              "primary": "boolean",
+              "user_id": "integer",
+              "verified": "boolean"
+            },
+            "rows": 0
+          },
+          "public.account_emailconfirmation": {
+            "columns": {
+              "created": "timestamp with time zone",
+              "email_address_id": "integer",
+              "id": "integer",
+              "key": "character varying(64)",
+              "sent": "timestamp with time zone"
+            },
+            "rows": 0
+          },
+          "public.auditlog_logentry": {
+            "columns": {
+              "action": "smallint",
+              "actor_email": "character varying(254)",
+              "actor_id": "integer",
+              "additional_data": "jsonb",
+              "changes": "jsonb",
+              "changes_text": "text",
+              "cid": "character varying(255)",
+              "content_type_id": "integer",
+              "id": "integer",
+              "object_id": "bigint",
+              "object_pk": "character varying(255)",
+              "object_repr": "text",
+              "remote_addr": "inet",
+              "remote_port": "integer",
+              "serialized_data": "jsonb",
+              "timestamp": "timestamp with time zone"
+            },
+            "rows": 36
+          },
+          "public.auth_group": {
+            "columns": {
+              "id": "integer",
+              "name": "character varying(150)"
+            },
+            "rows": 0
+          },
+          "public.auth_group_permissions": {
+            "columns": {
+              "group_id": "integer",
+              "id": "integer",
+              "permission_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.auth_permission": {
+            "columns": {
+              "codename": "character varying(100)",
+              "content_type_id": "integer",
+              "id": "integer",
+              "name": "character varying(255)"
+            },
+            "rows": 176
+          },
+          "public.auth_user": {
+            "columns": {
+              "date_joined": "timestamp with time zone",
+              "email": "character varying(254)",
+              "first_name": "character varying(150)",
+              "id": "integer",
+              "is_active": "boolean",
+              "is_staff": "boolean",
+              "is_superuser": "boolean",
+              "last_login": "timestamp with time zone",
+              "last_name": "character varying(150)",
+              "password": "character varying(128)",
+              "username": "character varying(150)"
+            },
+            "rows": 3
+          },
+          "public.auth_user_groups": {
+            "columns": {
+              "group_id": "integer",
+              "id": "integer",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.auth_user_user_permissions": {
+            "columns": {
+              "id": "integer",
+              "permission_id": "integer",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.authtoken_token": {
+            "columns": {
+              "created": "timestamp with time zone",
+              "key": "character varying(40)",
+              "user_id": "integer"
+            },
+            "rows": 1
+          },
+          "public.django_admin_log": {
+            "columns": {
+              "action_flag": "smallint",
+              "action_time": "timestamp with time zone",
+              "change_message": "text",
+              "content_type_id": "integer",
+              "id": "integer",
+              "object_id": "text",
+              "object_repr": "character varying(200)",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.django_celery_results_chordcounter": {
+            "columns": {
+              "count": "integer",
+              "group_id": "character varying(255)",
+              "id": "integer",
+              "sub_tasks": "text"
+            },
+            "rows": 0
+          },
+          "public.django_celery_results_groupresult": {
+            "columns": {
+              "content_encoding": "character varying(64)",
+              "content_type": "character varying(128)",
+              "date_created": "timestamp with time zone",
+              "date_done": "timestamp with time zone",
+              "group_id": "character varying(255)",
+              "id": "integer",
+              "result": "text"
+            },
+            "rows": 0
+          },
+          "public.django_celery_results_taskresult": {
+            "columns": {
+              "content_encoding": "character varying(64)",
+              "content_type": "character varying(128)",
+              "date_created": "timestamp with time zone",
+              "date_done": "timestamp with time zone",
+              "date_started": "timestamp with time zone",
+              "id": "integer",
+              "meta": "text",
+              "periodic_task_name": "character varying(255)",
+              "result": "text",
+              "status": "character varying(50)",
+              "task_args": "text",
+              "task_id": "character varying(255)",
+              "task_kwargs": "text",
+              "task_name": "character varying(255)",
+              "traceback": "text",
+              "worker": "character varying(100)"
+            },
+            "rows": 12
+          },
+          "public.django_content_type": {
+            "columns": {
+              "app_label": "character varying(100)",
+              "id": "integer",
+              "model": "character varying(100)"
+            },
+            "rows": 44
+          },
+          "public.django_migrations": {
+            "columns": {
+              "app": "character varying(255)",
+              "applied": "timestamp with time zone",
+              "id": "integer",
+              "name": "character varying(255)"
+            },
+            "rows": 208
+          },
+          "public.django_session": {
+            "columns": {
+              "expire_date": "timestamp with time zone",
+              "session_data": "text",
+              "session_key": "character varying(40)"
+            },
+            "rows": 0
+          },
+          "public.documents_correspondent": {
+            "columns": {
+              "id": "integer",
+              "is_insensitive": "boolean",
+              "match": "character varying(256)",
+              "matching_algorithm": "integer",
+              "name": "character varying(128)",
+              "owner_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_customfield": {
+            "columns": {
+              "created": "timestamp with time zone",
+              "data_type": "character varying(50)",
+              "extra_data": "jsonb",
+              "id": "integer",
+              "name": "character varying(128)"
+            },
+            "rows": 0
+          },
+          "public.documents_customfieldinstance": {
+            "columns": {
+              "created": "timestamp with time zone",
+              "deleted_at": "timestamp with time zone",
+              "document_id": "integer",
+              "field_id": "integer",
+              "id": "integer",
+              "restored_at": "timestamp with time zone",
+              "transaction_id": "uuid",
+              "value_bool": "boolean",
+              "value_date": "date",
+              "value_document_ids": "jsonb",
+              "value_float": "double precision",
+              "value_int": "integer",
+              "value_monetary": "character varying(128)",
+              "value_monetary_amount": "numeric(65,2)",
+              "value_select": "character varying(16)",
+              "value_text": "character varying(128)",
+              "value_url": "character varying(200)"
+            },
+            "rows": 0
+          },
+          "public.documents_document": {
+            "columns": {
+              "added": "timestamp with time zone",
+              "archive_checksum": "character varying(32)",
+              "archive_filename": "character varying(1024)",
+              "archive_serial_number": "integer",
+              "checksum": "character varying(32)",
+              "content": "text",
+              "correspondent_id": "integer",
+              "created": "date",
+              "deleted_at": "timestamp with time zone",
+              "document_type_id": "integer",
+              "filename": "character varying(1024)",
+              "id": "integer",
+              "mime_type": "character varying(256)",
+              "modified": "timestamp with time zone",
+              "original_filename": "character varying(1024)",
+              "owner_id": "integer",
+              "page_count": "integer",
+              "restored_at": "timestamp with time zone",
+              "storage_path_id": "integer",
+              "storage_type": "character varying(11)",
+              "title": "character varying(128)",
+              "transaction_id": "uuid"
+            },
+            "rows": 12
+          },
+          "public.documents_document_tags": {
+            "columns": {
+              "document_id": "integer",
+              "id": "integer",
+              "tag_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_documenttype": {
+            "columns": {
+              "id": "integer",
+              "is_insensitive": "boolean",
+              "match": "character varying(256)",
+              "matching_algorithm": "integer",
+              "name": "character varying(128)",
+              "owner_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_note": {
+            "columns": {
+              "created": "timestamp with time zone",
+              "deleted_at": "timestamp with time zone",
+              "document_id": "integer",
+              "id": "integer",
+              "note": "text",
+              "restored_at": "timestamp with time zone",
+              "transaction_id": "uuid",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_paperlesstask": {
+            "columns": {
+              "acknowledged": "boolean",
+              "date_created": "timestamp with time zone",
+              "date_done": "timestamp with time zone",
+              "date_started": "timestamp with time zone",
+              "id": "integer",
+              "owner_id": "integer",
+              "result": "text",
+              "status": "character varying(30)",
+              "task_file_name": "character varying(255)",
+              "task_id": "character varying(255)",
+              "task_name": "character varying(255)",
+              "type": "character varying(30)"
+            },
+            "rows": 12
+          },
+          "public.documents_savedview": {
+            "columns": {
+              "display_fields": "jsonb",
+              "display_mode": "character varying(128)",
+              "id": "integer",
+              "name": "character varying(128)",
+              "owner_id": "integer",
+              "page_size": "integer",
+              "show_in_sidebar": "boolean",
+              "show_on_dashboard": "boolean",
+              "sort_field": "character varying(128)",
+              "sort_reverse": "boolean"
+            },
+            "rows": 0
+          },
+          "public.documents_savedviewfilterrule": {
+            "columns": {
+              "id": "integer",
+              "rule_type": "integer",
+              "saved_view_id": "integer",
+              "value": "character varying(255)"
+            },
+            "rows": 0
+          },
+          "public.documents_sharelink": {
+            "columns": {
+              "created": "timestamp with time zone",
+              "deleted_at": "timestamp with time zone",
+              "document_id": "integer",
+              "expiration": "timestamp with time zone",
+              "file_version": "character varying(50)",
+              "id": "integer",
+              "owner_id": "integer",
+              "restored_at": "timestamp with time zone",
+              "slug": "character varying(50)",
+              "transaction_id": "uuid"
+            },
+            "rows": 0
+          },
+          "public.documents_storagepath": {
+            "columns": {
+              "id": "integer",
+              "is_insensitive": "boolean",
+              "match": "character varying(256)",
+              "matching_algorithm": "integer",
+              "name": "character varying(128)",
+              "owner_id": "integer",
+              "path": "text"
+            },
+            "rows": 0
+          },
+          "public.documents_tag": {
+            "columns": {
+              "color": "character varying(7)",
+              "id": "integer",
+              "is_inbox_tag": "boolean",
+              "is_insensitive": "boolean",
+              "match": "character varying(256)",
+              "matching_algorithm": "integer",
+              "name": "character varying(128)",
+              "owner_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_uisettings": {
+            "columns": {
+              "id": "integer",
+              "settings": "jsonb",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflow": {
+            "columns": {
+              "enabled": "boolean",
+              "id": "integer",
+              "name": "character varying(256)",
+              "order": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflow_actions": {
+            "columns": {
+              "id": "integer",
+              "workflow_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflow_triggers": {
+            "columns": {
+              "id": "integer",
+              "workflow_id": "integer",
+              "workflowtrigger_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction": {
+            "columns": {
+              "assign_correspondent_id": "integer",
+              "assign_custom_fields_values": "jsonb",
+              "assign_document_type_id": "integer",
+              "assign_owner_id": "integer",
+              "assign_storage_path_id": "integer",
+              "assign_title": "character varying(256)",
+              "email_id": "integer",
+              "id": "integer",
+              "remove_all_correspondents": "boolean",
+              "remove_all_custom_fields": "boolean",
+              "remove_all_document_types": "boolean",
+              "remove_all_owners": "boolean",
+              "remove_all_permissions": "boolean",
+              "remove_all_storage_paths": "boolean",
+              "remove_all_tags": "boolean",
+              "type": "integer",
+              "webhook_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_assign_change_groups": {
+            "columns": {
+              "group_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_assign_change_users": {
+            "columns": {
+              "id": "integer",
+              "user_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_assign_custom_fields": {
+            "columns": {
+              "customfield_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_assign_tags": {
+            "columns": {
+              "id": "integer",
+              "tag_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_assign_view_groups": {
+            "columns": {
+              "group_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_assign_view_users": {
+            "columns": {
+              "id": "integer",
+              "user_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_change_groups": {
+            "columns": {
+              "group_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_change_users": {
+            "columns": {
+              "id": "integer",
+              "user_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_correspondents": {
+            "columns": {
+              "correspondent_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_custom_fields": {
+            "columns": {
+              "customfield_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_document_types": {
+            "columns": {
+              "documenttype_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_owners": {
+            "columns": {
+              "id": "integer",
+              "user_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_storage_paths": {
+            "columns": {
+              "id": "integer",
+              "storagepath_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_tags": {
+            "columns": {
+              "id": "integer",
+              "tag_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_view_groups": {
+            "columns": {
+              "group_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_view_users": {
+            "columns": {
+              "id": "integer",
+              "user_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowactionemail": {
+            "columns": {
+              "body": "text",
+              "id": "integer",
+              "include_document": "boolean",
+              "subject": "character varying(256)",
+              "to": "text"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowactionwebhook": {
+            "columns": {
+              "as_json": "boolean",
+              "body": "text",
+              "headers": "jsonb",
+              "id": "integer",
+              "include_document": "boolean",
+              "params": "jsonb",
+              "url": "character varying(256)",
+              "use_params": "boolean"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowrun": {
+            "columns": {
+              "document_id": "integer",
+              "id": "integer",
+              "run_at": "timestamp with time zone",
+              "type": "integer",
+              "workflow_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowtrigger": {
+            "columns": {
+              "filter_filename": "character varying(256)",
+              "filter_has_correspondent_id": "integer",
+              "filter_has_document_type_id": "integer",
+              "filter_mailrule_id": "integer",
+              "filter_path": "character varying(256)",
+              "id": "integer",
+              "is_insensitive": "boolean",
+              "match": "character varying(256)",
+              "matching_algorithm": "integer",
+              "schedule_date_custom_field_id": "integer",
+              "schedule_date_field": "character varying(20)",
+              "schedule_is_recurring": "boolean",
+              "schedule_offset_days": "integer",
+              "schedule_recurring_interval_days": "integer",
+              "sources": "character varying(7)",
+              "type": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowtrigger_filter_has_tags": {
+            "columns": {
+              "id": "integer",
+              "tag_id": "integer",
+              "workflowtrigger_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.guardian_groupobjectpermission": {
+            "columns": {
+              "content_type_id": "integer",
+              "group_id": "integer",
+              "id": "integer",
+              "object_pk": "character varying(255)",
+              "permission_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.guardian_userobjectpermission": {
+            "columns": {
+              "content_type_id": "integer",
+              "id": "integer",
+              "object_pk": "character varying(255)",
+              "permission_id": "integer",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.mfa_authenticator": {
+            "columns": {
+              "created_at": "timestamp with time zone",
+              "data": "jsonb",
+              "id": "bigint",
+              "last_used_at": "timestamp with time zone",
+              "type": "character varying(20)",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.paperless_applicationconfiguration": {
+            "columns": {
+              "app_logo": "character varying(100)",
+              "app_title": "character varying(48)",
+              "barcode_asn_prefix": "character varying(32)",
+              "barcode_dpi": "integer",
+              "barcode_enable_asn": "boolean",
+              "barcode_enable_tag": "boolean",
+              "barcode_enable_tiff_support": "boolean",
+              "barcode_max_pages": "integer",
+              "barcode_retain_split_pages": "boolean",
+              "barcode_string": "character varying(32)",
+              "barcode_tag_mapping": "jsonb",
+              "barcode_upscale": "double precision",
+              "barcodes_enabled": "boolean",
+              "color_conversion_strategy": "character varying(32)",
+              "deskew": "boolean",
+              "id": "integer",
+              "image_dpi": "integer",
+              "language": "character varying(32)",
+              "max_image_pixels": "double precision",
+              "mode": "character varying(16)",
+              "output_type": "character varying(8)",
+              "pages": "integer",
+              "rotate_pages": "boolean",
+              "rotate_pages_threshold": "double precision",
+              "skip_archive_file": "character varying(16)",
+              "unpaper_clean": "character varying(16)",
+              "user_args": "jsonb"
+            },
+            "rows": 1
+          },
+          "public.paperless_mail_mailaccount": {
+            "columns": {
+              "account_type": "integer",
+              "character_set": "character varying(256)",
+              "expiration": "timestamp with time zone",
+              "id": "integer",
+              "imap_port": "integer",
+              "imap_security": "integer",
+              "imap_server": "character varying(256)",
+              "is_token": "boolean",
+              "name": "character varying(256)",
+              "owner_id": "integer",
+              "password": "text",
+              "refresh_token": "text",
+              "username": "character varying(256)"
+            },
+            "rows": 0
+          },
+          "public.paperless_mail_mailrule": {
+            "columns": {
+              "account_id": "integer",
+              "action": "integer",
+              "action_parameter": "character varying(256)",
+              "assign_correspondent_from": "integer",
+              "assign_correspondent_id": "integer",
+              "assign_document_type_id": "integer",
+              "assign_owner_from_rule": "boolean",
+              "assign_title_from": "integer",
+              "attachment_type": "integer",
+              "consumption_scope": "integer",
+              "enabled": "boolean",
+              "filter_attachment_filename_exclude": "character varying(256)",
+              "filter_attachment_filename_include": "character varying(256)",
+              "filter_body": "character varying(256)",
+              "filter_from": "character varying(256)",
+              "filter_subject": "character varying(256)",
+              "filter_to": "character varying(256)",
+              "folder": "character varying(256)",
+              "id": "integer",
+              "maximum_age": "integer",
+              "name": "character varying(256)",
+              "order": "integer",
+              "owner_id": "integer",
+              "pdf_layout": "integer"
+            },
+            "rows": 0
+          },
+          "public.paperless_mail_mailrule_assign_tags": {
+            "columns": {
+              "id": "integer",
+              "mailrule_id": "integer",
+              "tag_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.paperless_mail_processedmail": {
+            "columns": {
+              "error": "text",
+              "folder": "character varying(256)",
+              "id": "integer",
+              "owner_id": "integer",
+              "processed": "timestamp with time zone",
+              "received": "timestamp with time zone",
+              "rule_id": "integer",
+              "status": "character varying(256)",
+              "subject": "character varying(256)",
+              "uid": "character varying(256)"
+            },
+            "rows": 0
+          },
+          "public.socialaccount_socialaccount": {
+            "columns": {
+              "date_joined": "timestamp with time zone",
+              "extra_data": "jsonb",
+              "id": "integer",
+              "last_login": "timestamp with time zone",
+              "provider": "character varying(200)",
+              "uid": "character varying(191)",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.socialaccount_socialapp": {
+            "columns": {
+              "client_id": "character varying(191)",
+              "id": "integer",
+              "key": "character varying(191)",
+              "name": "character varying(40)",
+              "provider": "character varying(30)",
+              "provider_id": "character varying(200)",
+              "secret": "character varying(191)",
+              "settings": "jsonb"
+            },
+            "rows": 0
+          },
+          "public.socialaccount_socialtoken": {
+            "columns": {
+              "account_id": "integer",
+              "app_id": "integer",
+              "expires_at": "timestamp with time zone",
+              "id": "integer",
+              "token": "text",
+              "token_secret": "text"
+            },
+            "rows": 0
+          }
+        },
+        "invalid_objects": []
+      }
+    },
+    "files": {
+      "webserver:/usr/src/paperless/data": {
+        ".index_version": {
+          "size": 2,
+          "digest": "75d22080fddd610177f94c54a9677fae2ae9f89e50bf2ad1bbd56e2583c762f2",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "celerybeat-schedule.db": {
+          "size": 16384,
+          "digest": "aba6df788ba0529e4283a81623e9d894c957eaf21c30650b9a869358969fdc4f",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "index/MAIN_WRITELOCK": {
+          "size": 0,
+          "digest": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+          "mode": 493,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "index/MAIN_e3ixyra0inymaunc.seg": {
+          "size": 31173,
+          "digest": "586067a9bcf479af4ac49d1577f4e9bb84e33dc5a701ba5be770f5705903d6e6",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "index/MAIN_yfdcdqiri3idcbcl.seg": {
+          "size": 13926,
+          "digest": "1aade7fee7ee4dcf57fb82c82299359895bd6c92d1aa29588e6dae87c2a5b73f",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "index/_MAIN_13.toc": {
+          "size": 8023,
+          "digest": "de6b05d396e98450cf8241cfbdc1d2d4b41d448a54b8d39659c7e6b9b2cc22c9",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "log/.__celery.lock": {
+          "size": 0,
+          "digest": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+          "mode": 493,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "log/.__paperless.lock": {
+          "size": 0,
+          "digest": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+          "mode": 493,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "log/celery.log": {
+          "size": 39930,
+          "digest": "097fc2774aef8133ad674c7cfc1b81e54955f8bc4aa09f8ef4d6142a946a40a5",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "log/paperless.log": {
+          "size": 25720,
+          "digest": "7971496bae4c5c28f6b6ff1a4ffc7384abfb92c26ce3d500de9c861457441792",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "migration_lock": {
+          "size": 0,
+          "digest": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        }
+      },
+      "webserver:/usr/src/paperless/media": {
+        "documents/originals/0000001.txt": {
+          "size": 59,
+          "digest": "1e1fb4b88fc655dde14173cd78119a6611ee4afd1011b81a8b5b94920050d432",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000002.txt": {
+          "size": 57,
+          "digest": "a8de853b107383e9d19d5b55bf5fb82acacb9c58876d0aa97984bac59d23dbaf",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000003.txt": {
+          "size": 59,
+          "digest": "d99e2687f62d2d275667509c6c7811c4c8015323fd7f76d982daccc4948db671",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000004.txt": {
+          "size": 58,
+          "digest": "dff8014db2f3d262d72335352d8ca1a3b3f9b9e83ee50730b6192d36f870469e",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000005.txt": {
+          "size": 58,
+          "digest": "30dd7524dd76300145af253359046b8a78f3f4674de3aa55d4845c34466bdf75",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000006.txt": {
+          "size": 58,
+          "digest": "5bb0e7584eb8c3d9fd14eacd1047c6624d3f424e55675c187b2594b91c4c5b67",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000007.txt": {
+          "size": 59,
+          "digest": "670f166f83eef598e4e2bbe364774bcc7932f1a1f504333f18169f0cf5c0c513",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000008.txt": {
+          "size": 58,
+          "digest": "489e72cc555e8337659aeaacf68bb9aa3bbde89b01a82b6ac8b3d691411e5f27",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000009.txt": {
+          "size": 59,
+          "digest": "da0a66da84467d4fd3fc50f83946fb0a565c3f8598cc39d77e2b4c572d6e1db9",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000010.txt": {
+          "size": 61,
+          "digest": "11c9a32de3a310d14d46778d7ef77eacf2872f95314cd2060474734ef87b5e44",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000011.txt": {
+          "size": 61,
+          "digest": "d447fb37cac8320ee8db163edb22605d93210fddcc40c8dee2038887e1ca7c08",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000012.txt": {
+          "size": 60,
+          "digest": "4028837440829eaa1d90a137b99084cde1e31cb5e5eb5f02736274855cd6f955",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000001.webp": {
+          "size": 4076,
+          "digest": "62a62cc3733b8ac0d9dfa24d6eb7e80691184860d149eeb8ac5deaf36918b597",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000002.webp": {
+          "size": 4088,
+          "digest": "7c3ebe1f696aa02d8ff08e309b8e2348c353ecbad4c6e4516fbd21a390604c1f",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000003.webp": {
+          "size": 4234,
+          "digest": "60fb668bec437cab8bb5c82f9586f841df85fcd4566c89400895f6aa1af9d902",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000004.webp": {
+          "size": 4124,
+          "digest": "c899ebe231905b13ab568b4453cd9b776771804bbbc5e56c641d5a3ab3f29e46",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000005.webp": {
+          "size": 4184,
+          "digest": "3b0c68ad30f2e1bcec2ade562ff64c0f5bad56dc857b0c85af84fe0a69d7f32b",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000006.webp": {
+          "size": 4146,
+          "digest": "88426a34aa9b16012d79be2a08e4de06a3d0850a07ba5aae8dd3d412655a16be",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000007.webp": {
+          "size": 4178,
+          "digest": "025fedc5bfb6717af16c832ba762878798bb0bf680d1c909553581f6a39def1e",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000008.webp": {
+          "size": 4258,
+          "digest": "f255850e5dfaa946d27d41fd72fab670f64b2d9d904e4142ed9f04b9e6d43b3d",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000009.webp": {
+          "size": 4242,
+          "digest": "973b6d7459ea7bb10dd2a18d00205f51ffd2bcbe8a2fb629b36acc5c4a0e3465",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000010.webp": {
+          "size": 4354,
+          "digest": "0782bfae513b40c31d0188b39f112ab4e39ae56782a2b53b1f35776b7f441ae3",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000011.webp": {
+          "size": 4230,
+          "digest": "cbfcbebcd382ff7e68aa251ac26b23e4a5ff18e94b696ec6d4649d292ee2593d",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000012.webp": {
+          "size": 4292,
+          "digest": "ecd7e558d6f96c9e1cf4c623f8a5b004411b08c493899eeb8873038abf6a21eb",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "media.lock": {
+          "size": 0,
+          "digest": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        }
+      }
+    },
+    "metrics": {
+      "startup_ms": 71457,
+      "memory_bytes": {
+        "broker": 9830400,
+        "db": 75816960,
+        "webserver": 579194880
+      },
+      "latency_ms": {
+        "http:documents-api": 380,
+        "http:paperless.login-page": 65
+      }
+    },
+    "logs": {
+      "broker": "1:C 27 Nov 2026 19:38:17.952 # WARNING Memory overcommit must be enabled! Without it, a background save or replication may fail under low memory condition. Being disabled, it can also cause failures without low memory condition, see https://github.com/jemalloc/jemalloc/issues/1328. To fix this issue add 'vm.overcommit_memory = 1' to /etc/sysctl.conf and then reboot or run the command 'sysctl vm.overcommit_memory=1' for this to take effect.\n1:C 27 Nov 2026 19:38:17.953 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo\n1:C 27 Nov 2026 19:38:17.953 * Redis version=7.4.12, bits=64, commit=00000000, modified=0, pid=1, just started\n1:C 27 Nov 2026 19:38:17.953 # Warning: no config file specified, using the default config. In order to specify a config file use redis-server /path/to/redis.conf\n1:M 27 Nov 2026 19:38:17.955 * Increased maximum number of open files to 10032 (it was originally set to 1024).\n1:M 27 Nov 2026 19:38:17.955 * monotonic clock: POSIX clock_gettime\n1:M 27 Nov 2026 19:38:17.967 * Running mode=standalone, port=6379.\n1:M 27 Nov 2026 19:38:17.970 * Server initialized\n1:M 27 Nov 2026 19:38:17.970 * Ready to accept connections tcp",
+      "db": "The files belonging to this database system will be owned by user \"postgres\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"en_US.utf8\".\nThe default database encoding has accordingly been set to \"UTF8\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\nfixing permissions on existing directory /var/lib/postgresql/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default max_connections ... 100\nselecting default shared_buffers ... 128MB\nselecting default time zone ... Etc/UTC\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\nsyncing data to disk ... ok\n\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /var/lib/postgresql/data -l logfile start\n\ninitdb: warning: enabling \"trust\" authentication for local connections\ninitdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.\nwaiting for server to start....2026-11-27 19:38:20.396 UTC [60] LOG:  starting PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit\n2026-11-27 19:38:20.403 UTC [60] LOG:  listening on Unix socket \"/var/run/postgresql/.s.PGSQL.5432\"\n2026-11-27 19:38:20.421 UTC [63] LOG:  database system was shut down at 2026-11-27 19:38:19 UTC\n2026-11-27 19:38:20.436 UTC [60] LOG:  database system is ready to accept connections\n done\nserver started\nCREATE DATABASE\n\n\n/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*\n\n2026-11-27 19:38:20.775 UTC [60] LOG:  received fast shutdown request\nwaiting for server to shut down....2026-11-27 19:38:20.781 UTC [60] LOG:  aborting any active transactions\n2026-11-27 19:38:20.783 UTC [60] LOG:  background worker \"logical replication launcher\" (PID 66) exited with exit code 1\n2026-11-27 19:38:20.789 UTC [61] LOG:  shutting down\n2026-11-27 19:38:20.794 UTC [61] LOG:  checkpoint starting: shutdown immediate\n2026-11-27 19:38:20.972 UTC [61] LOG:  checkpoint complete: wrote 935 buffers (5.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.082 s, sync=0.077 s, total=0.183 s; sync files=301, longest=0.008 s, average=0.001 s; distance=4346 kB, estimate=4346 kB; lsn=0/1943060, redo lsn=0/1943060\n2026-11-27 19:38:20.981 UTC [60] LOG:  database system is shut down\n done\nserver stopped\n\nPostgreSQL init process complete; ready for start up.\n\n2026-11-27 19:38:21.111 UTC [1] LOG:  starting PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit\n2026-11-27 19:38:21.112 UTC [1] LOG:  listening on IPv4 address \"0.0.0.0\", port 5432\n2026-11-27 19:38:21.112 UTC [1] LOG:  listening on IPv6 address \"::\", port 5432\n2026-11-27 19:38:21.130 UTC [1] LOG:  listening on Unix socket \"/var/run/postgresql/.s.PGSQL.5432\"\n2026-11-27 19:38:21.144 UTC [82] LOG:  database system was shut down at 2026-11-27 19:38:20 UTC\n2026-11-27 19:38:21.153 UTC [1] LOG:  database system is ready to accept connections\n2026-11-27 19:38:22.031 UTC [99] ERROR:  role \"paperless\" already exists\n2026-11-27 19:38:22.031 UTC [99] STATEMENT:  CREATE ROLE paperless;",
+      "webserver": "[init-start] paperless-ngx docker container starting...\n[init-start] paperless-ngx docker container starting init as root\n[env-init] Checking for environment from files\n[env-init] No *_FILE environment found\n[init-redis-wait] Waiting for Redis to report ready\n[init-tesseract-langs] Checking if additional teseract languages needed\n[init-tesseract-langs] No additional installs requested\n[init-db-wait] Waiting for postgresql to report ready\n[init-db-wait] Waiting for PostgreSQL to start...\n[init-user] No UID changes for paperless\n[init-user] No GID changes for paperless\n[init-folders] Running with root privileges, adjusting directories and permissions\nmkdir: created directory '/tmp/paperless'\nchanged ownership of '/tmp/paperless' from root:root to paperless:paperless\nWaiting for Redis...\nConnected to Redis broker.\n[init-redis-wait] Redis ready\nConnected to PostgreSQL\n[init-db-wait] Database is ready\n[init-migrations] Apply database migrations...\nOperations to perform:\n  Apply all migrations: account, admin, auditlog, auth, authtoken, contenttypes, django_celery_results, documents, guardian, mfa, paperless, paperless_mail, sessions, socialaccount\nRunning migrations:\n  No migrations to apply.\n[init-superuser] Creating superuser...\nDid not create superuser, a user admin already exists\n[init-superuser] Superuser creation done\n[init-checks] Running Django checks\nSystem check identified no issues (0 silenced).\n[custom-init] /custom-cont-init.d doesn't exist, nothing to do\n[init-complete] paperless-ngx docker container init completed in 22 seconds\n[init-complete] Starting services\n[svc-flower] Checking if we should start flower...\n[svc-flower] Not starting flower\n[INFO] Starting granian (main PID: 180)\n[INFO] Listening at: http://:::8000\n[INFO] Spawning worker-1 with PID: 200\ncelery beat v5.5.3 (immunity) is starting.\n[2026-11-27 19:39:01,283] [INFO] [paperless.management.consumer] Using inotify to watch directory for changes: /usr/src/paperless/consume\n[2026-11-27 19:39:02,010] [INFO] [paperless.asgi] [init] Paperless-ngx version: v2.18.4\n__    -    ... __   -        _\nLocalTime -> 2026-11-27 19:39:02\nConfiguration ->\n    . broker -> redis://broker:6379//\n    . loader -> celery.loaders.app.AppLoader\n    . scheduler -> celery.beat.PersistentScheduler\n    . db -> /usr/src/paperless/data/celerybeat-schedule.db\n    . logfile -> [stderr]@%INFO\n    . maxinterval -> 5.00 minutes (300s)\n[2026-11-27 19:39:02,244] [INFO] [celery.beat] beat: Starting...\n \n -------------- celery@5ce4b0c8eeb8 v5.5.3 (immunity)\n--- ***** ----- \n-- ******* ---- Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.36 2026-11-27 19:39:02\n- *** --- * --- \n- ** ---------- [config]\n- ** ---------- .> app:         paperless:0x700f7ce56f60\n- ** ---------- .> transport:   redis://broker:6379//\n- ** ---------- .> results:     \n- *** --- * --- .> concurrency: 1 (prefork)\n-- ******* ---- .> task events: ON\n--- ***** ----- \n -------------- [queues]\n                .> celery           exchange=celery(direct) key=celery\n                \n\n[tasks]\n  . documents.bulk_edit.delete\n  . documents.signals.handlers.send_webhook\n  . documents.tasks.bulk_update_documents\n  . documents.tasks.check_scheduled_workflows\n  . documents.tasks.consume_file\n  . documents.tasks.empty_trash\n  . documents.tasks.index_optimize\n  . documents.tasks.sanity_check\n  . documents.tasks.train_classifier\n  . documents.tasks.update_document_content_maybe_archive_file\n  . paperless_mail.mail.apply_mail_action\n  . paperless_mail.mail.error_callback\n  . paperless_mail.tasks.process_mail_accounts\n\n[2026-11-27 19:39:02,448] [INFO] [celery.worker.consumer.connection] Connected to redis://broker:6379//\n[2026-11-27 19:39:02,520] [INFO] [celery.apps.worker] celery@5ce4b0c8eeb8 ready."
+    }
+  },
+  "candidate": {
+    "checks": [
+      {
+        "id": "infra:broker:ready",
+        "category": "infrastructure",
+        "title": "broker becomes ready and stays ready",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "running",
+        "measurements": []
+      },
+      {
+        "id": "infra:broker:stable",
+        "category": "infrastructure",
+        "title": "broker runs without crashes or OOM kills",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "restarts: 0, killed for memory: false",
+        "measurements": []
+      },
+      {
+        "id": "infra:db:ready",
+        "category": "infrastructure",
+        "title": "db becomes ready and stays ready",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "running, healthy",
+        "measurements": []
+      },
+      {
+        "id": "infra:db:stable",
+        "category": "infrastructure",
+        "title": "db runs without crashes or OOM kills",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "restarts: 0, killed for memory: false",
+        "measurements": []
+      },
+      {
+        "id": "db:db:readable",
+        "category": "database",
+        "title": "db: every table can be read and counted",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "67 tables, 505 rows in paperless",
+        "measurements": []
+      },
+      {
+        "id": "infra:webserver:ready",
+        "category": "infrastructure",
+        "title": "webserver becomes ready and stays ready",
+        "mandatory": true,
+        "status": "failed",
+        "detail": "stopped with exit code 1 after 3 restarts",
+        "measurements": []
+      },
+      {
+        "id": "infra:webserver:stable",
+        "category": "infrastructure",
+        "title": "webserver runs without crashes or OOM kills",
+        "mandatory": true,
+        "status": "failed",
+        "detail": "restarts: 3, killed for memory: false",
+        "measurements": []
+      },
+      {
+        "id": "infra:webserver:fatal-log",
+        "category": "infrastructure",
+        "title": "webserver logs no known fatal error",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "none of 5 known patterns in the collected log tail",
+        "measurements": []
+      },
+      {
+        "id": "sql:paperless.document-count",
+        "category": "database",
+        "title": "SQL check paperless.document-count",
+        "mandatory": true,
+        "status": "passed",
+        "detail": "result \"12\"",
+        "measurements": [
+          {
+            "name": "result",
+            "value": 12,
+            "rule": "not_decreased"
+          }
+        ]
+      },
+      {
+        "id": "http:paperless.login-page",
+        "category": "application",
+        "title": "GET webserver:8000/accounts/login/",
+        "mandatory": true,
+        "status": "failed",
+        "detail": "request failed (curl exit 6): curl: (6) Could not resolve host: webserver",
+        "measurements": []
+      },
+      {
+        "id": "http:documents-api",
+        "category": "application",
+        "title": "GET webserver:8000/api/documents/?page_size=1",
+        "mandatory": true,
+        "status": "failed",
+        "detail": "request failed (curl exit 6): curl: (6) Could not resolve host: webserver",
+        "measurements": [
+          {
+            "name": "accessible documents",
+            "value": null,
+            "rule": "not_decreased"
+          }
+        ]
+      }
+    ],
+    "databases": {
+      "db": {
+        "tables": {
+          "public.account_emailaddress": {
+            "columns": {
+              "email": "character varying(254)",
+              "id": "integer",
+              "primary": "boolean",
+              "user_id": "integer",
+              "verified": "boolean"
+            },
+            "rows": 0
+          },
+          "public.account_emailconfirmation": {
+            "columns": {
+              "created": "timestamp with time zone",
+              "email_address_id": "integer",
+              "id": "integer",
+              "key": "character varying(64)",
+              "sent": "timestamp with time zone"
+            },
+            "rows": 0
+          },
+          "public.auditlog_logentry": {
+            "columns": {
+              "action": "smallint",
+              "actor_email": "character varying(254)",
+              "actor_id": "integer",
+              "additional_data": "jsonb",
+              "changes": "jsonb",
+              "changes_text": "text",
+              "cid": "character varying(255)",
+              "content_type_id": "integer",
+              "id": "integer",
+              "object_id": "bigint",
+              "object_pk": "character varying(255)",
+              "object_repr": "text",
+              "remote_addr": "inet",
+              "remote_port": "integer",
+              "serialized_data": "jsonb",
+              "timestamp": "timestamp with time zone"
+            },
+            "rows": 36
+          },
+          "public.auth_group": {
+            "columns": {
+              "id": "integer",
+              "name": "character varying(150)"
+            },
+            "rows": 0
+          },
+          "public.auth_group_permissions": {
+            "columns": {
+              "group_id": "integer",
+              "id": "integer",
+              "permission_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.auth_permission": {
+            "columns": {
+              "codename": "character varying(100)",
+              "content_type_id": "integer",
+              "id": "integer",
+              "name": "character varying(255)"
+            },
+            "rows": 176
+          },
+          "public.auth_user": {
+            "columns": {
+              "date_joined": "timestamp with time zone",
+              "email": "character varying(254)",
+              "first_name": "character varying(150)",
+              "id": "integer",
+              "is_active": "boolean",
+              "is_staff": "boolean",
+              "is_superuser": "boolean",
+              "last_login": "timestamp with time zone",
+              "last_name": "character varying(150)",
+              "password": "character varying(128)",
+              "username": "character varying(150)"
+            },
+            "rows": 3
+          },
+          "public.auth_user_groups": {
+            "columns": {
+              "group_id": "integer",
+              "id": "integer",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.auth_user_user_permissions": {
+            "columns": {
+              "id": "integer",
+              "permission_id": "integer",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.authtoken_token": {
+            "columns": {
+              "created": "timestamp with time zone",
+              "key": "character varying(40)",
+              "user_id": "integer"
+            },
+            "rows": 1
+          },
+          "public.django_admin_log": {
+            "columns": {
+              "action_flag": "smallint",
+              "action_time": "timestamp with time zone",
+              "change_message": "text",
+              "content_type_id": "integer",
+              "id": "integer",
+              "object_id": "text",
+              "object_repr": "character varying(200)",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.django_celery_results_chordcounter": {
+            "columns": {
+              "count": "integer",
+              "group_id": "character varying(255)",
+              "id": "integer",
+              "sub_tasks": "text"
+            },
+            "rows": 0
+          },
+          "public.django_celery_results_groupresult": {
+            "columns": {
+              "content_encoding": "character varying(64)",
+              "content_type": "character varying(128)",
+              "date_created": "timestamp with time zone",
+              "date_done": "timestamp with time zone",
+              "group_id": "character varying(255)",
+              "id": "integer",
+              "result": "text"
+            },
+            "rows": 0
+          },
+          "public.django_celery_results_taskresult": {
+            "columns": {
+              "content_encoding": "character varying(64)",
+              "content_type": "character varying(128)",
+              "date_created": "timestamp with time zone",
+              "date_done": "timestamp with time zone",
+              "date_started": "timestamp with time zone",
+              "id": "integer",
+              "meta": "text",
+              "periodic_task_name": "character varying(255)",
+              "result": "text",
+              "status": "character varying(50)",
+              "task_args": "text",
+              "task_id": "character varying(255)",
+              "task_kwargs": "text",
+              "task_name": "character varying(255)",
+              "traceback": "text",
+              "worker": "character varying(100)"
+            },
+            "rows": 12
+          },
+          "public.django_content_type": {
+            "columns": {
+              "app_label": "character varying(100)",
+              "id": "integer",
+              "model": "character varying(100)"
+            },
+            "rows": 44
+          },
+          "public.django_migrations": {
+            "columns": {
+              "app": "character varying(255)",
+              "applied": "timestamp with time zone",
+              "id": "integer",
+              "name": "character varying(255)"
+            },
+            "rows": 208
+          },
+          "public.django_session": {
+            "columns": {
+              "expire_date": "timestamp with time zone",
+              "session_data": "text",
+              "session_key": "character varying(40)"
+            },
+            "rows": 0
+          },
+          "public.documents_correspondent": {
+            "columns": {
+              "id": "integer",
+              "is_insensitive": "boolean",
+              "match": "character varying(256)",
+              "matching_algorithm": "integer",
+              "name": "character varying(128)",
+              "owner_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_customfield": {
+            "columns": {
+              "created": "timestamp with time zone",
+              "data_type": "character varying(50)",
+              "extra_data": "jsonb",
+              "id": "integer",
+              "name": "character varying(128)"
+            },
+            "rows": 0
+          },
+          "public.documents_customfieldinstance": {
+            "columns": {
+              "created": "timestamp with time zone",
+              "deleted_at": "timestamp with time zone",
+              "document_id": "integer",
+              "field_id": "integer",
+              "id": "integer",
+              "restored_at": "timestamp with time zone",
+              "transaction_id": "uuid",
+              "value_bool": "boolean",
+              "value_date": "date",
+              "value_document_ids": "jsonb",
+              "value_float": "double precision",
+              "value_int": "integer",
+              "value_monetary": "character varying(128)",
+              "value_monetary_amount": "numeric(65,2)",
+              "value_select": "character varying(16)",
+              "value_text": "character varying(128)",
+              "value_url": "character varying(200)"
+            },
+            "rows": 0
+          },
+          "public.documents_document": {
+            "columns": {
+              "added": "timestamp with time zone",
+              "archive_checksum": "character varying(32)",
+              "archive_filename": "character varying(1024)",
+              "archive_serial_number": "integer",
+              "checksum": "character varying(32)",
+              "content": "text",
+              "correspondent_id": "integer",
+              "created": "date",
+              "deleted_at": "timestamp with time zone",
+              "document_type_id": "integer",
+              "filename": "character varying(1024)",
+              "id": "integer",
+              "mime_type": "character varying(256)",
+              "modified": "timestamp with time zone",
+              "original_filename": "character varying(1024)",
+              "owner_id": "integer",
+              "page_count": "integer",
+              "restored_at": "timestamp with time zone",
+              "storage_path_id": "integer",
+              "storage_type": "character varying(11)",
+              "title": "character varying(128)",
+              "transaction_id": "uuid"
+            },
+            "rows": 12
+          },
+          "public.documents_document_tags": {
+            "columns": {
+              "document_id": "integer",
+              "id": "integer",
+              "tag_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_documenttype": {
+            "columns": {
+              "id": "integer",
+              "is_insensitive": "boolean",
+              "match": "character varying(256)",
+              "matching_algorithm": "integer",
+              "name": "character varying(128)",
+              "owner_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_note": {
+            "columns": {
+              "created": "timestamp with time zone",
+              "deleted_at": "timestamp with time zone",
+              "document_id": "integer",
+              "id": "integer",
+              "note": "text",
+              "restored_at": "timestamp with time zone",
+              "transaction_id": "uuid",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_paperlesstask": {
+            "columns": {
+              "acknowledged": "boolean",
+              "date_created": "timestamp with time zone",
+              "date_done": "timestamp with time zone",
+              "date_started": "timestamp with time zone",
+              "id": "integer",
+              "owner_id": "integer",
+              "result": "text",
+              "status": "character varying(30)",
+              "task_file_name": "character varying(255)",
+              "task_id": "character varying(255)",
+              "task_name": "character varying(255)",
+              "type": "character varying(30)"
+            },
+            "rows": 12
+          },
+          "public.documents_savedview": {
+            "columns": {
+              "display_fields": "jsonb",
+              "display_mode": "character varying(128)",
+              "id": "integer",
+              "name": "character varying(128)",
+              "owner_id": "integer",
+              "page_size": "integer",
+              "show_in_sidebar": "boolean",
+              "show_on_dashboard": "boolean",
+              "sort_field": "character varying(128)",
+              "sort_reverse": "boolean"
+            },
+            "rows": 0
+          },
+          "public.documents_savedviewfilterrule": {
+            "columns": {
+              "id": "integer",
+              "rule_type": "integer",
+              "saved_view_id": "integer",
+              "value": "character varying(255)"
+            },
+            "rows": 0
+          },
+          "public.documents_sharelink": {
+            "columns": {
+              "created": "timestamp with time zone",
+              "deleted_at": "timestamp with time zone",
+              "document_id": "integer",
+              "expiration": "timestamp with time zone",
+              "file_version": "character varying(50)",
+              "id": "integer",
+              "owner_id": "integer",
+              "restored_at": "timestamp with time zone",
+              "slug": "character varying(50)",
+              "transaction_id": "uuid"
+            },
+            "rows": 0
+          },
+          "public.documents_storagepath": {
+            "columns": {
+              "id": "integer",
+              "is_insensitive": "boolean",
+              "match": "character varying(256)",
+              "matching_algorithm": "integer",
+              "name": "character varying(128)",
+              "owner_id": "integer",
+              "path": "text"
+            },
+            "rows": 0
+          },
+          "public.documents_tag": {
+            "columns": {
+              "color": "character varying(7)",
+              "id": "integer",
+              "is_inbox_tag": "boolean",
+              "is_insensitive": "boolean",
+              "match": "character varying(256)",
+              "matching_algorithm": "integer",
+              "name": "character varying(128)",
+              "owner_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_uisettings": {
+            "columns": {
+              "id": "integer",
+              "settings": "jsonb",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflow": {
+            "columns": {
+              "enabled": "boolean",
+              "id": "integer",
+              "name": "character varying(256)",
+              "order": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflow_actions": {
+            "columns": {
+              "id": "integer",
+              "workflow_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflow_triggers": {
+            "columns": {
+              "id": "integer",
+              "workflow_id": "integer",
+              "workflowtrigger_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction": {
+            "columns": {
+              "assign_correspondent_id": "integer",
+              "assign_custom_fields_values": "jsonb",
+              "assign_document_type_id": "integer",
+              "assign_owner_id": "integer",
+              "assign_storage_path_id": "integer",
+              "assign_title": "character varying(256)",
+              "email_id": "integer",
+              "id": "integer",
+              "remove_all_correspondents": "boolean",
+              "remove_all_custom_fields": "boolean",
+              "remove_all_document_types": "boolean",
+              "remove_all_owners": "boolean",
+              "remove_all_permissions": "boolean",
+              "remove_all_storage_paths": "boolean",
+              "remove_all_tags": "boolean",
+              "type": "integer",
+              "webhook_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_assign_change_groups": {
+            "columns": {
+              "group_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_assign_change_users": {
+            "columns": {
+              "id": "integer",
+              "user_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_assign_custom_fields": {
+            "columns": {
+              "customfield_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_assign_tags": {
+            "columns": {
+              "id": "integer",
+              "tag_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_assign_view_groups": {
+            "columns": {
+              "group_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_assign_view_users": {
+            "columns": {
+              "id": "integer",
+              "user_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_change_groups": {
+            "columns": {
+              "group_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_change_users": {
+            "columns": {
+              "id": "integer",
+              "user_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_correspondents": {
+            "columns": {
+              "correspondent_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_custom_fields": {
+            "columns": {
+              "customfield_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_document_types": {
+            "columns": {
+              "documenttype_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_owners": {
+            "columns": {
+              "id": "integer",
+              "user_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_storage_paths": {
+            "columns": {
+              "id": "integer",
+              "storagepath_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_tags": {
+            "columns": {
+              "id": "integer",
+              "tag_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_view_groups": {
+            "columns": {
+              "group_id": "integer",
+              "id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowaction_remove_view_users": {
+            "columns": {
+              "id": "integer",
+              "user_id": "integer",
+              "workflowaction_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowactionemail": {
+            "columns": {
+              "body": "text",
+              "id": "integer",
+              "include_document": "boolean",
+              "subject": "character varying(256)",
+              "to": "text"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowactionwebhook": {
+            "columns": {
+              "as_json": "boolean",
+              "body": "text",
+              "headers": "jsonb",
+              "id": "integer",
+              "include_document": "boolean",
+              "params": "jsonb",
+              "url": "character varying(256)",
+              "use_params": "boolean"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowrun": {
+            "columns": {
+              "document_id": "integer",
+              "id": "integer",
+              "run_at": "timestamp with time zone",
+              "type": "integer",
+              "workflow_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowtrigger": {
+            "columns": {
+              "filter_filename": "character varying(256)",
+              "filter_has_correspondent_id": "integer",
+              "filter_has_document_type_id": "integer",
+              "filter_mailrule_id": "integer",
+              "filter_path": "character varying(256)",
+              "id": "integer",
+              "is_insensitive": "boolean",
+              "match": "character varying(256)",
+              "matching_algorithm": "integer",
+              "schedule_date_custom_field_id": "integer",
+              "schedule_date_field": "character varying(20)",
+              "schedule_is_recurring": "boolean",
+              "schedule_offset_days": "integer",
+              "schedule_recurring_interval_days": "integer",
+              "sources": "character varying(7)",
+              "type": "integer"
+            },
+            "rows": 0
+          },
+          "public.documents_workflowtrigger_filter_has_tags": {
+            "columns": {
+              "id": "integer",
+              "tag_id": "integer",
+              "workflowtrigger_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.guardian_groupobjectpermission": {
+            "columns": {
+              "content_type_id": "integer",
+              "group_id": "integer",
+              "id": "integer",
+              "object_pk": "character varying(255)",
+              "permission_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.guardian_userobjectpermission": {
+            "columns": {
+              "content_type_id": "integer",
+              "id": "integer",
+              "object_pk": "character varying(255)",
+              "permission_id": "integer",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.mfa_authenticator": {
+            "columns": {
+              "created_at": "timestamp with time zone",
+              "data": "jsonb",
+              "id": "bigint",
+              "last_used_at": "timestamp with time zone",
+              "type": "character varying(20)",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.paperless_applicationconfiguration": {
+            "columns": {
+              "app_logo": "character varying(100)",
+              "app_title": "character varying(48)",
+              "barcode_asn_prefix": "character varying(32)",
+              "barcode_dpi": "integer",
+              "barcode_enable_asn": "boolean",
+              "barcode_enable_tag": "boolean",
+              "barcode_enable_tiff_support": "boolean",
+              "barcode_max_pages": "integer",
+              "barcode_retain_split_pages": "boolean",
+              "barcode_string": "character varying(32)",
+              "barcode_tag_mapping": "jsonb",
+              "barcode_upscale": "double precision",
+              "barcodes_enabled": "boolean",
+              "color_conversion_strategy": "character varying(32)",
+              "deskew": "boolean",
+              "id": "integer",
+              "image_dpi": "integer",
+              "language": "character varying(32)",
+              "max_image_pixels": "double precision",
+              "mode": "character varying(16)",
+              "output_type": "character varying(8)",
+              "pages": "integer",
+              "rotate_pages": "boolean",
+              "rotate_pages_threshold": "double precision",
+              "skip_archive_file": "character varying(16)",
+              "unpaper_clean": "character varying(16)",
+              "user_args": "jsonb"
+            },
+            "rows": 1
+          },
+          "public.paperless_mail_mailaccount": {
+            "columns": {
+              "account_type": "integer",
+              "character_set": "character varying(256)",
+              "expiration": "timestamp with time zone",
+              "id": "integer",
+              "imap_port": "integer",
+              "imap_security": "integer",
+              "imap_server": "character varying(256)",
+              "is_token": "boolean",
+              "name": "character varying(256)",
+              "owner_id": "integer",
+              "password": "text",
+              "refresh_token": "text",
+              "username": "character varying(256)"
+            },
+            "rows": 0
+          },
+          "public.paperless_mail_mailrule": {
+            "columns": {
+              "account_id": "integer",
+              "action": "integer",
+              "action_parameter": "character varying(256)",
+              "assign_correspondent_from": "integer",
+              "assign_correspondent_id": "integer",
+              "assign_document_type_id": "integer",
+              "assign_owner_from_rule": "boolean",
+              "assign_title_from": "integer",
+              "attachment_type": "integer",
+              "consumption_scope": "integer",
+              "enabled": "boolean",
+              "filter_attachment_filename_exclude": "character varying(256)",
+              "filter_attachment_filename_include": "character varying(256)",
+              "filter_body": "character varying(256)",
+              "filter_from": "character varying(256)",
+              "filter_subject": "character varying(256)",
+              "filter_to": "character varying(256)",
+              "folder": "character varying(256)",
+              "id": "integer",
+              "maximum_age": "integer",
+              "name": "character varying(256)",
+              "order": "integer",
+              "owner_id": "integer",
+              "pdf_layout": "integer"
+            },
+            "rows": 0
+          },
+          "public.paperless_mail_mailrule_assign_tags": {
+            "columns": {
+              "id": "integer",
+              "mailrule_id": "integer",
+              "tag_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.paperless_mail_processedmail": {
+            "columns": {
+              "error": "text",
+              "folder": "character varying(256)",
+              "id": "integer",
+              "owner_id": "integer",
+              "processed": "timestamp with time zone",
+              "received": "timestamp with time zone",
+              "rule_id": "integer",
+              "status": "character varying(256)",
+              "subject": "character varying(256)",
+              "uid": "character varying(256)"
+            },
+            "rows": 0
+          },
+          "public.socialaccount_socialaccount": {
+            "columns": {
+              "date_joined": "timestamp with time zone",
+              "extra_data": "jsonb",
+              "id": "integer",
+              "last_login": "timestamp with time zone",
+              "provider": "character varying(200)",
+              "uid": "character varying(191)",
+              "user_id": "integer"
+            },
+            "rows": 0
+          },
+          "public.socialaccount_socialapp": {
+            "columns": {
+              "client_id": "character varying(191)",
+              "id": "integer",
+              "key": "character varying(191)",
+              "name": "character varying(40)",
+              "provider": "character varying(30)",
+              "provider_id": "character varying(200)",
+              "secret": "character varying(191)",
+              "settings": "jsonb"
+            },
+            "rows": 0
+          },
+          "public.socialaccount_socialtoken": {
+            "columns": {
+              "account_id": "integer",
+              "app_id": "integer",
+              "expires_at": "timestamp with time zone",
+              "id": "integer",
+              "token": "text",
+              "token_secret": "text"
+            },
+            "rows": 0
+          }
+        },
+        "invalid_objects": []
+      }
+    },
+    "files": {
+      "webserver:/usr/src/paperless/data": {
+        ".index_version": {
+          "size": 2,
+          "digest": "75d22080fddd610177f94c54a9677fae2ae9f89e50bf2ad1bbd56e2583c762f2",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "celerybeat-schedule.db": {
+          "size": 16384,
+          "digest": "0b03f1b1b8c3884911f760fc2d349ab00e0852fa0ac266059a7fc6865d5b524f",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "index/MAIN_WRITELOCK": {
+          "size": 0,
+          "digest": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+          "mode": 493,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "index/MAIN_e3ixyra0inymaunc.seg": {
+          "size": 31173,
+          "digest": "586067a9bcf479af4ac49d1577f4e9bb84e33dc5a701ba5be770f5705903d6e6",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "index/MAIN_yfdcdqiri3idcbcl.seg": {
+          "size": 13926,
+          "digest": "1aade7fee7ee4dcf57fb82c82299359895bd6c92d1aa29588e6dae87c2a5b73f",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "index/_MAIN_13.toc": {
+          "size": 8023,
+          "digest": "de6b05d396e98450cf8241cfbdc1d2d4b41d448a54b8d39659c7e6b9b2cc22c9",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "log/.__celery.lock": {
+          "size": 0,
+          "digest": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+          "mode": 493,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "log/.__paperless.lock": {
+          "size": 0,
+          "digest": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+          "mode": 493,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "log/celery.log": {
+          "size": 29155,
+          "digest": "496c5c86591da86b4f953fa8ccb61fc6f06fa9857e166c11b0ba75d49aa6eeab",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "log/paperless.log": {
+          "size": 26478,
+          "digest": "158b61c5cafd74f53a123d973fb86dd72aacb4c39491e172c26aed6c93c06d0b",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "migration_lock": {
+          "size": 0,
+          "digest": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        }
+      },
+      "webserver:/usr/src/paperless/media": {
+        "documents/originals/0000001.txt": {
+          "size": 59,
+          "digest": "1e1fb4b88fc655dde14173cd78119a6611ee4afd1011b81a8b5b94920050d432",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000002.txt": {
+          "size": 57,
+          "digest": "a8de853b107383e9d19d5b55bf5fb82acacb9c58876d0aa97984bac59d23dbaf",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000003.txt": {
+          "size": 59,
+          "digest": "d99e2687f62d2d275667509c6c7811c4c8015323fd7f76d982daccc4948db671",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000004.txt": {
+          "size": 58,
+          "digest": "dff8014db2f3d262d72335352d8ca1a3b3f9b9e83ee50730b6192d36f870469e",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000005.txt": {
+          "size": 58,
+          "digest": "30dd7524dd76300145af253359046b8a78f3f4674de3aa55d4845c34466bdf75",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000006.txt": {
+          "size": 58,
+          "digest": "5bb0e7584eb8c3d9fd14eacd1047c6624d3f424e55675c187b2594b91c4c5b67",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000007.txt": {
+          "size": 59,
+          "digest": "670f166f83eef598e4e2bbe364774bcc7932f1a1f504333f18169f0cf5c0c513",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000008.txt": {
+          "size": 58,
+          "digest": "489e72cc555e8337659aeaacf68bb9aa3bbde89b01a82b6ac8b3d691411e5f27",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000009.txt": {
+          "size": 59,
+          "digest": "da0a66da84467d4fd3fc50f83946fb0a565c3f8598cc39d77e2b4c572d6e1db9",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000010.txt": {
+          "size": 61,
+          "digest": "11c9a32de3a310d14d46778d7ef77eacf2872f95314cd2060474734ef87b5e44",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000011.txt": {
+          "size": 61,
+          "digest": "d447fb37cac8320ee8db163edb22605d93210fddcc40c8dee2038887e1ca7c08",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/originals/0000012.txt": {
+          "size": 60,
+          "digest": "4028837440829eaa1d90a137b99084cde1e31cb5e5eb5f02736274855cd6f955",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000001.webp": {
+          "size": 4076,
+          "digest": "62a62cc3733b8ac0d9dfa24d6eb7e80691184860d149eeb8ac5deaf36918b597",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000002.webp": {
+          "size": 4088,
+          "digest": "7c3ebe1f696aa02d8ff08e309b8e2348c353ecbad4c6e4516fbd21a390604c1f",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000003.webp": {
+          "size": 4234,
+          "digest": "60fb668bec437cab8bb5c82f9586f841df85fcd4566c89400895f6aa1af9d902",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000004.webp": {
+          "size": 4124,
+          "digest": "c899ebe231905b13ab568b4453cd9b776771804bbbc5e56c641d5a3ab3f29e46",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000005.webp": {
+          "size": 4184,
+          "digest": "3b0c68ad30f2e1bcec2ade562ff64c0f5bad56dc857b0c85af84fe0a69d7f32b",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000006.webp": {
+          "size": 4146,
+          "digest": "88426a34aa9b16012d79be2a08e4de06a3d0850a07ba5aae8dd3d412655a16be",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000007.webp": {
+          "size": 4178,
+          "digest": "025fedc5bfb6717af16c832ba762878798bb0bf680d1c909553581f6a39def1e",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000008.webp": {
+          "size": 4258,
+          "digest": "f255850e5dfaa946d27d41fd72fab670f64b2d9d904e4142ed9f04b9e6d43b3d",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000009.webp": {
+          "size": 4242,
+          "digest": "973b6d7459ea7bb10dd2a18d00205f51ffd2bcbe8a2fb629b36acc5c4a0e3465",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000010.webp": {
+          "size": 4354,
+          "digest": "0782bfae513b40c31d0188b39f112ab4e39ae56782a2b53b1f35776b7f441ae3",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000011.webp": {
+          "size": 4230,
+          "digest": "cbfcbebcd382ff7e68aa251ac26b23e4a5ff18e94b696ec6d4649d292ee2593d",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "documents/thumbnails/0000012.webp": {
+          "size": 4292,
+          "digest": "ecd7e558d6f96c9e1cf4c623f8a5b004411b08c493899eeb8873038abf6a21eb",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        },
+        "media.lock": {
+          "size": 0,
+          "digest": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+          "mode": 420,
+          "uid": 1000,
+          "gid": 1000
+        }
+      }
+    },
+    "metrics": {
+      "startup_ms": null,
+      "memory_bytes": {
+        "broker": 7151616,
+        "db": 43814912
+      },
+      "latency_ms": {}
+    },
+    "logs": {
+      "broker": "1:C 27 Nov 2026 19:40:36.645 # WARNING Memory overcommit must be enabled! Without it, a background save or replication may fail under low memory condition. Being disabled, it can also cause failures without low memory condition, see https://github.com/jemalloc/jemalloc/issues/1328. To fix this issue add 'vm.overcommit_memory = 1' to /etc/sysctl.conf and then reboot or run the command 'sysctl vm.overcommit_memory=1' for this to take effect.\n1:C 27 Nov 2026 19:40:36.650 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo\n1:C 27 Nov 2026 19:40:36.650 * Redis version=7.4.12, bits=64, commit=00000000, modified=0, pid=1, just started\n1:C 27 Nov 2026 19:40:36.650 # Warning: no config file specified, using the default config. In order to specify a config file use redis-server /path/to/redis.conf\n1:M 27 Nov 2026 19:40:36.651 * Increased maximum number of open files to 10032 (it was originally set to 1024).\n1:M 27 Nov 2026 19:40:36.652 * monotonic clock: POSIX clock_gettime\n1:M 27 Nov 2026 19:40:36.664 * Running mode=standalone, port=6379.\n1:M 27 Nov 2026 19:40:36.697 * Server initialized\n1:M 27 Nov 2026 19:40:36.699 * Ready to accept connections tcp",
+      "db": "The files belonging to this database system will be owned by user \"postgres\".\nThis user must also own the server process.\n\nThe database cluster will be initialized with locale \"en_US.utf8\".\nThe default database encoding has accordingly been set to \"UTF8\".\nThe default text search configuration will be set to \"english\".\n\nData page checksums are disabled.\n\nfixing permissions on existing directory /var/lib/postgresql/data ... ok\ncreating subdirectories ... ok\nselecting dynamic shared memory implementation ... posix\nselecting default max_connections ... 100\nselecting default shared_buffers ... 128MB\nselecting default time zone ... Etc/UTC\ncreating configuration files ... ok\nrunning bootstrap script ... ok\nperforming post-bootstrap initialization ... ok\ninitdb: warning: enabling \"trust\" authentication for local connections\ninitdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.\nsyncing data to disk ... ok\n\n\nSuccess. You can now start the database server using:\n\n    pg_ctl -D /var/lib/postgresql/data -l logfile start\n\nwaiting for server to start....2026-11-27 19:40:45.103 UTC [85] LOG:  starting PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit\n2026-11-27 19:40:45.117 UTC [85] LOG:  listening on Unix socket \"/var/run/postgresql/.s.PGSQL.5432\"\n2026-11-27 19:40:45.171 UTC [88] LOG:  database system was shut down at 2026-11-27 19:40:43 UTC\n2026-11-27 19:40:45.247 UTC [85] LOG:  database system is ready to accept connections\n done\nserver started\nCREATE DATABASE\n\n\n/usr/local/bin/docker-entrypoint.sh: ignoring /docker-entrypoint-initdb.d/*\n\nwaiting for server to shut down....2026-11-27 19:40:47.108 UTC [85] LOG:  received fast shutdown request\n2026-11-27 19:40:47.130 UTC [85] LOG:  aborting any active transactions\n2026-11-27 19:40:47.146 UTC [85] LOG:  background worker \"logical replication launcher\" (PID 91) exited with exit code 1\n2026-11-27 19:40:47.148 UTC [86] LOG:  shutting down\n2026-11-27 19:40:47.234 UTC [86] LOG:  checkpoint starting: shutdown immediate\n2026-11-27 19:40:47.729 UTC [86] LOG:  checkpoint complete: wrote 935 buffers (5.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.282 s, sync=0.164 s, total=0.581 s; sync files=301, longest=0.010 s, average=0.001 s; distance=4346 kB, estimate=4346 kB; lsn=0/1943060, redo lsn=0/1943060\n2026-11-27 19:40:47.899 UTC [85] LOG:  database system is shut down\n done\nserver stopped\n\nPostgreSQL init process complete; ready for start up.\n\n2026-11-27 19:40:48.138 UTC [1] LOG:  starting PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit\n2026-11-27 19:40:48.146 UTC [1] LOG:  listening on IPv4 address \"0.0.0.0\", port 5432\n2026-11-27 19:40:48.147 UTC [1] LOG:  listening on IPv6 address \"::\", port 5432\n2026-11-27 19:40:48.198 UTC [1] LOG:  listening on Unix socket \"/var/run/postgresql/.s.PGSQL.5432\"\n2026-11-27 19:40:48.246 UTC [107] LOG:  database system was shut down at 2026-11-27 19:40:47 UTC\n2026-11-27 19:40:48.328 UTC [1] LOG:  database system is ready to accept connections\n2026-11-27 19:40:48.933 UTC [132] ERROR:  role \"paperless\" already exists\n2026-11-27 19:40:48.933 UTC [132] STATEMENT:  CREATE ROLE paperless;",
+      "webserver": "[init-start] paperless-ngx docker container starting...\n[init-start] paperless-ngx docker container starting init as root\n[env-init] Checking for environment from files\n[env-init] No *_FILE environment found\n[init-redis-wait] Waiting for Redis to report ready\n[init-tesseract-langs] Checking if additional teseract languages needed\n[init-tesseract-langs] No additional installs requested\n[init-db-wait] Waiting for PostgreSQL to start...\n[init-user] No UID changes for paperless\n[init-user] No GID changes for paperless\n[init-folders] Running with root privileges, adjusting directories and permissions\nmkdir: created directory '/tmp/paperless'\nchanged ownership of '/tmp/paperless' from root:root to paperless:paperless\ndb:5432 - accepting connections\n[init-db-wait] Connected to PostgreSQL\n[init-db-wait] Database is ready\n[init-compile-bytecode] Compiling bytecode for: /usr/src/paperless/src /usr/local/lib/python3.14/site-packages/django /usr/local/lib/python3.14/site-packages/celery /usr/local/lib/python3.14/site-packages/kombu /usr/local/lib/python3.14/site-packages/rest_framework /usr/local/lib/python3.14/site-packages/django_filters /usr/local/lib/python3.14/site-packages/whitenoise /usr/local/lib/python3.14/site-packages/corsheaders /usr/local/lib/python3.14/site-packages/django_extensions /usr/local/lib/python3.14/site-packages/guardian /usr/local/lib/python3.14/site-packages/allauth /usr/local/lib/python3.14/site-packages/drf_spectacular /usr/local/lib/python3.14/site-packages/drf_spectacular_sidecar /usr/local/lib/python3.14/site-packages/compression_middleware\nWaiting for Redis...\nConnected to Redis broker.\n[init-redis-wait] Redis ready\n[init-compile-bytecode] Done in 18s\n[init-migrations] Apply database migrations...\n[2026-11-27 19:41:33,041] [ERROR] [paperless.checks] V3 upgrade check failed: last applied documents migration is '1068_alter_document_created'. Expected '1075_workflowaction_order' (v2.20.15). Ensure you have upgraded to v2.20.15 and run 'manage.py migrate' before upgrading to v3.\nSystemCheckError: System check identified some issues:\n\nERRORS:\n?: (paperless.E002) Cannot upgrade to Paperless-ngx v3 from this version.\n\tHINT: Upgrading to v3 can only be performed from v2.20.15. Please upgrade to v2.20.15, run migrations, then upgrade to v3. See https://docs.paperless-ngx.com/setup/#upgrading for details.\n\nSystem check identified 1 issue (0 silenced).\ns6-rc: warning: unable to start service init-migrations: command exited 1\n/run/s6/basedir/scripts/rc.init: warning: s6-rc failed to properly bring all the services up! Check your logs (in /run/uncaught-logs/current if you have in-container logging) for more information.\n/run/s6/basedir/scripts/rc.init: fatal: stopping the container.\ns6-rc: warning: service s6rc-oneshot-runner is marked as essential, not stopping it\n[init-start] paperless-ngx docker container starting...\n[init-start] paperless-ngx docker container starting init as root\n[env-init] Checking for environment from files\n[env-init] No *_FILE environment found\n[init-redis-wait] Waiting for Redis to report ready\n[init-tesseract-langs] Checking if additional teseract languages needed\n[init-tesseract-langs] No additional installs requested\n[init-user] No UID changes for paperless\n[init-user] No GID changes for paperless\n[init-folders] Running with root privileges, adjusting directories and permissions\n[init-db-wait] Waiting for PostgreSQL to start...\n[init-compile-bytecode] Compiling bytecode for: /usr/src/paperless/src /usr/local/lib/python3.14/site-packages/django /usr/local/lib/python3.14/site-packages/celery /usr/local/lib/python3.14/site-packages/kombu /usr/local/lib/python3.14/site-packages/rest_framework /usr/local/lib/python3.14/site-packages/django_filters /usr/local/lib/python3.14/site-packages/whitenoise /usr/local/lib/python3.14/site-packages/corsheaders /usr/local/lib/python3.14/site-packages/django_extensions /usr/local/lib/python3.14/site-packages/guardian /usr/local/lib/python3.14/site-packages/allauth /usr/local/lib/python3.14/site-packages/drf_spectacular /usr/local/lib/python3.14/site-packages/drf_spectacular_sidecar /usr/local/lib/python3.14/site-packages/compression_middleware\ndb:5432 - accepting connections\n[init-db-wait] Connected to PostgreSQL\n[init-db-wait] Database is ready\nWaiting for Redis...\nConnected to Redis broker.\n[init-redis-wait] Redis ready\n[init-compile-bytecode] Done in 4s\n[init-migrations] Apply database migrations...\n[2026-11-27 19:41:48,995] [ERROR] [paperless.checks] V3 upgrade check failed: last applied documents migration is '1068_alter_document_created'. Expected '1075_workflowaction_order' (v2.20.15). Ensure you have upgraded to v2.20.15 and run 'manage.py migrate' before upgrading to v3.\nSystemCheckError: System check identified some issues:\n\nERRORS:\n?: (paperless.E002) Cannot upgrade to Paperless-ngx v3 from this version.\n\tHINT: Upgrading to v3 can only be performed from v2.20.15. Please upgrade to v2.20.15, run migrations, then upgrade to v3. See https://docs.paperless-ngx.com/setup/#upgrading for details.\n\nSystem check identified 1 issue (0 silenced).\ns6-rc: warning: unable to start service init-migrations: command exited 1\n/run/s6/basedir/scripts/rc.init: warning: s6-rc failed to properly bring all the services up! Check your logs (in /run/uncaught-logs/current if you have in-container logging) for more information.\n/run/s6/basedir/scripts/rc.init: fatal: stopping the container.\ns6-rc: warning: service s6rc-oneshot-runner is marked as essential, not stopping it\n[init-start] paperless-ngx docker container starting...\n[init-start] paperless-ngx docker container starting init as root\n[env-init] Checking for environment from files\n[env-init] No *_FILE environment found\n[init-redis-wait] Waiting for Redis to report ready\n[init-tesseract-langs] Checking if additional teseract languages needed\n[init-tesseract-langs] No additional installs requested\n[init-db-wait] Waiting for PostgreSQL to start...\n[init-user] No UID changes for paperless\n[init-user] No GID changes for paperless\n[init-folders] Running with root privileges, adjusting directories and permissions\n[init-compile-bytecode] Compiling bytecode for: /usr/src/paperless/src /usr/local/lib/python3.14/site-packages/django /usr/local/lib/python3.14/site-packages/celery /usr/local/lib/python3.14/site-packages/kombu /usr/local/lib/python3.14/site-packages/rest_framework /usr/local/lib/python3.14/site-packages/django_filters /usr/local/lib/python3.14/site-packages/whitenoise /usr/local/lib/python3.14/site-packages/corsheaders /usr/local/lib/python3.14/site-packages/django_extensions /usr/local/lib/python3.14/site-packages/guardian /usr/local/lib/python3.14/site-packages/allauth /usr/local/lib/python3.14/site-packages/drf_spectacular /usr/local/lib/python3.14/site-packages/drf_spectacular_sidecar /usr/local/lib/python3.14/site-packages/compression_middleware\ndb:5432 - accepting connections\n[init-db-wait] Connected to PostgreSQL\n[init-db-wait] Database is ready\nWaiting for Redis...\nConnected to Redis broker.\n[init-redis-wait] Redis ready\n[init-compile-bytecode] Done in 1s\n[init-migrations] Apply database migrations...\n[2026-11-27 19:42:11,393] [ERROR] [paperless.checks] V3 upgrade check failed: last applied documents migration is '1068_alter_document_created'. Expected '1075_workflowaction_order' (v2.20.15). Ensure you have upgraded to v2.20.15 and run 'manage.py migrate' before upgrading to v3.\nSystemCheckError: System check identified some issues:\n\nERRORS:\n?: (paperless.E002) Cannot upgrade to Paperless-ngx v3 from this version.\n\tHINT: Upgrading to v3 can only be performed from v2.20.15. Please upgrade to v2.20.15, run migrations, then upgrade to v3. See https://docs.paperless-ngx.com/setup/#upgrading for details.\n\nSystem check identified 1 issue (0 silenced).\ns6-rc: warning: unable to start service init-migrations: command exited 1\n/run/s6/basedir/scripts/rc.init: warning: s6-rc failed to properly bring all the services up! Check your logs (in /run/uncaught-logs/current if you have in-container logging) for more information.\n/run/s6/basedir/scripts/rc.init: fatal: stopping the container.\ns6-rc: warning: service s6rc-oneshot-runner is marked as essential, not stopping it\n[init-start] paperless-ngx docker container starting...\n[init-start] paperless-ngx docker container starting init as root\n[env-init] Checking for environment from files\n[env-init] No *_FILE environment found\n[init-redis-wait] Waiting for Redis to report ready\n[init-tesseract-langs] Checking if additional teseract languages needed\n[init-tesseract-langs] No additional installs requested\n[init-db-wait] Waiting for PostgreSQL to start...\n[init-user] No UID changes for paperless\n[init-user] No GID changes for paperless\n[init-folders] Running with root privileges, adjusting directories and permissions\n[init-compile-bytecode] Compiling bytecode for: /usr/src/paperless/src /usr/local/lib/python3.14/site-packages/django /usr/local/lib/python3.14/site-packages/celery /usr/local/lib/python3.14/site-packages/kombu /usr/local/lib/python3.14/site-packages/rest_framework /usr/local/lib/python3.14/site-packages/django_filters /usr/local/lib/python3.14/site-packages/whitenoise /usr/local/lib/python3.14/site-packages/corsheaders /usr/local/lib/python3.14/site-packages/django_extensions /usr/local/lib/python3.14/site-packages/guardian /usr/local/lib/python3.14/site-packages/allauth /usr/local/lib/python3.14/site-packages/drf_spectacular /usr/local/lib/python3.14/site-packages/drf_spectacular_sidecar /usr/local/lib/python3.14/site-packages/compression_middleware\ndb:5432 - accepting connections\n[init-db-wait] Connected to PostgreSQL\n[init-db-wait] Database is ready\nWaiting for Redis...\nConnected to Redis broker.\n[init-redis-wait] Redis ready\n[init-compile-bytecode] Done in 4s\n[init-migrations] Apply database migrations...\n[2026-11-27 19:42:33,031] [ERROR] [paperless.checks] V3 upgrade check failed: last applied documents migration is '1068_alter_document_created'. Expected '1075_workflowaction_order' (v2.20.15). Ensure you have upgraded to v2.20.15 and run 'manage.py migrate' before upgrading to v3.\nSystemCheckError: System check identified some issues:\n\nERRORS:\n?: (paperless.E002) Cannot upgrade to Paperless-ngx v3 from this version.\n\tHINT: Upgrading to v3 can only be performed from v2.20.15. Please upgrade to v2.20.15, run migrations, then upgrade to v3. See https://docs.paperless-ngx.com/setup/#upgrading for details.\n\nSystem check identified 1 issue (0 silenced).\ns6-rc: warning: unable to start service init-migrations: command exited 1\n/run/s6/basedir/scripts/rc.init: warning: s6-rc failed to properly bring all the services up! Check your logs (in /run/uncaught-logs/current if you have in-container logging) for more information.\n/run/s6/basedir/scripts/rc.init: fatal: stopping the container.\ns6-rc: warning: service s6rc-oneshot-runner is marked as essential, not stopping it"
+    }
+  },
+  "production_access": [
+    "listed the containers of project lbpl and inspected images",
+    "read volume lbpl_data (read-only mount)",
+    "read volume lbpl_media (read-only mount)",
+    "exec psql in db: list databases",
+    "exec pg_dumpall --roles-only in db",
+    "exec pg_dump of paperless in db",
+    "exec pg_dump of postgres in db"
+  ],
+  "timeline": [
+    {
+      "at": "2026-11-27T19:38:09.023400242Z",
+      "state": "PREFLIGHT",
+      "detail": "resolving images"
+    },
+    {
+      "at": "2026-11-27T19:38:09.706918628Z",
+      "state": "CAPTURING",
+      "detail": "reading production, read-only"
+    },
+    {
+      "at": "2026-11-27T19:38:14.551529264Z",
+      "state": "SNAPSHOT_READY",
+      "detail": "consistency: best-effort"
+    },
+    {
+      "at": "2026-11-27T19:38:14.558787187Z",
+      "state": "BASELINE_STARTING",
+      "detail": "starting the current versions"
+    },
+    {
+      "at": "2026-11-27T19:39:59.063046764Z",
+      "state": "BASELINE_VERIFYING",
+      "detail": "collecting baseline evidence"
+    },
+    {
+      "at": "2026-11-27T19:40:30.872412572Z",
+      "state": "CANDIDATE_STARTING",
+      "detail": "preparing the candidate"
+    },
+    {
+      "at": "2026-11-27T19:40:35.829415826Z",
+      "state": "UPGRADE_RUNNING",
+      "detail": "starting the candidate versions"
+    },
+    {
+      "at": "2026-11-27T19:43:09.634207734Z",
+      "state": "CANDIDATE_VERIFYING",
+      "detail": "collecting candidate evidence"
+    },
+    {
+      "at": "2026-11-27T19:43:20.882136393Z",
+      "state": "COMPARING",
+      "detail": "comparing evidence"
+    },
+    {
+      "at": "2026-11-27T19:43:20.894260688Z",
+      "state": "REPORTING",
+      "detail": "FAIL"
+    },
+    {
+      "at": "2026-11-27T19:43:20.902259584Z",
+      "state": "CLEANING",
+      "detail": "removing rehearsal resources"
+    },
+    {
+      "at": "2026-11-27T19:43:34.578129181Z",
+      "state": "COMPLETED",
+      "detail": "FAIL"
+    }
+  ]
+}

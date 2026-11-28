@@ -1,0 +1,9 @@
+/target/
+# Local state and anything that may contain deployment data or credentials.
+.lifeboat/
+*.dump
+.env
+.env.*
+tests/e2e/fixtures/stack/uploads/
+graphify-out/
+/dist/

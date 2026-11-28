@@ -1,0 +1,43 @@
+# Immich adapter. See docs/ADAPTERS.md
+schema = 1
+id = "immich"
+name = "Immich"
+maturity = "experimental"
+repositories = ["ghcr.io/immich-app/immich-server"]
+fatal_log_patterns = [
+    "Invalid upgrade path",
+    "Migrations failed",
+    "Inconsistent Media Location",
+]
+
+# Immich rewrites a timestamp into a `.immich` marker in each media folder at
+# every start (its mount check), so the two versions always differ there. Observed
+# on 1.131.3. Only the markers are ignored.
+[files]
+ignored = [
+    "@:/usr/src/app/upload/backups/.immich",
+    "@:/usr/src/app/upload/encoded-video/.immich",
+    "@:/usr/src/app/upload/library/.immich",
+    "@:/usr/src/app/upload/profile/.immich",
+    "@:/usr/src/app/upload/thumbs/.immich",
+    "@:/usr/src/app/upload/upload/.immich",
+    "@:/data/backups/.immich",
+    "@:/data/encoded-video/.immich",
+    "@:/data/library/.immich",
+    "@:/data/profile/.immich",
+    "@:/data/thumbs/.immich",
+    "@:/data/upload/.immich",
+]
+
+[[upgrade_paths]]
+candidate_at_least = "1.137.0"
+current_at_least = "1.132.0"
+message = "v1.137.0+ requires the application to have started once on 1.132.0-1.136.0."
+reference = "https://github.com/immich-app/immich/blob/main/docs/src/pages/errors.md"
+
+[[http]]
+id = "immich.ping"
+service = "@"
+port = 2283
+path = "/api/server/ping"
+expect_json = [{ pointer = "/res", equals = "pong" }]

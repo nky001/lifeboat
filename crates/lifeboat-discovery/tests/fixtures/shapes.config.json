@@ -1,0 +1,140 @@
+{
+  "name": "shapes",
+  "networks": {
+    "default": {
+      "name": "shapes_default",
+      "ipam": {}
+    }
+  },
+  "secrets": {
+    "api_key": {
+      "name": "shapes_api_key",
+      "file": "/tmp/shapes/api_key.txt"
+    }
+  },
+  "services": {
+    "db": {
+      "container_name": "legacy-db-name",
+      "command": null,
+      "entrypoint": null,
+      "environment": {
+        "POSTGRES_DB": "app",
+        "POSTGRES_PASSWORD": "pa$$word-with-dollar",
+        "POSTGRES_USER": "app"
+      },
+      "image": "postgres:16-alpine",
+      "networks": {
+        "default": null
+      },
+      "volumes": [
+        {
+          "type": "volume",
+          "source": "pgdata",
+          "target": "/var/lib/postgresql/data",
+          "volume": {}
+        }
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -U app"
+        ],
+        "timeout": "1m30s",
+        "interval": "5s",
+        "retries": 5,
+        "start_period": "500ms"
+      }
+    },
+    "web": {
+      "cap_add": [
+        "NET_ADMIN"
+      ],
+      "command": [
+        "sh",
+        "-c",
+        "echo $$HOME"
+      ],
+      "devices": [
+        {
+          "source": "/dev/ttyUSB0",
+          "target": "/dev/ttyUSB0",
+          "permissions": "rwm"
+        }
+      ],
+      "entrypoint": null,
+      "environment": {
+        "DBHOST": "db",
+        "UNSET_VALUE": null
+      },
+      "extra_hosts": [
+        "mail.internal=10.0.0.5"
+      ],
+      "image": "ghcr.io/example/web:1.2.3",
+      "networks": {
+        "default": {
+          "aliases": [
+            "frontend"
+          ]
+        }
+      },
+      "secrets": [
+        {
+          "source": "api_key",
+          "target": "/run/secrets/api_key"
+        }
+      ],
+      "shm_size": "134217728",
+      "tmpfs": [
+        "/tmp/scratch"
+      ],
+      "ulimits": {
+        "nofile": 1024
+      },
+      "volumes": [
+        {
+          "type": "bind",
+          "source": "/tmp/shapes/media",
+          "target": "/srv/media",
+          "bind": {}
+        },
+        {
+          "type": "bind",
+          "source": "/tmp/shapes/nginx.conf",
+          "target": "/etc/nginx/nginx.conf",
+          "read_only": true,
+          "bind": {}
+        },
+        {
+          "type": "volume",
+          "target": "/var/cache/anon",
+          "volume": {}
+        }
+      ],
+      "depends_on": {
+        "db": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "ports": [
+        {
+          "mode": "ingress",
+          "host_ip": "127.0.0.1",
+          "target": 80,
+          "published": "8080",
+          "protocol": "tcp"
+        },
+        {
+          "mode": "ingress",
+          "target": 9000,
+          "protocol": "tcp"
+        }
+      ]
+    }
+  },
+  "volumes": {
+    "pgdata": {
+      "name": "shapes_pgdata"
+    }
+  }
+}

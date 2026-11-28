@@ -1,0 +1,20 @@
+[package]
+name = "lifeboat-discovery"
+description = "Resolves a Compose project into the Lifeboat deployment model"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+lifeboat-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
+[lints]
+workspace = true

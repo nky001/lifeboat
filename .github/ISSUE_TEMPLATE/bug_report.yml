@@ -1,0 +1,34 @@
+name: Bug report
+description: Something Lifeboat did wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems (isolation escape, production modification, secret leak): do **not**
+        open an issue. Follow SECURITY.md.
+
+        Reports and logs can contain personal data. Review before pasting.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: lifeboat version, Docker Engine version, host OS and architecture
+    validations:
+      required: true
+  - type: textarea
+    id: plan
+    attributes:
+      label: Output of `lifeboat plan` (it redacts known secrets)
+      render: text
+  - type: checkboxes
+    id: production
+    attributes:
+      label: Safety
+      options:
+        - label: Production was affected (if so, use SECURITY.md instead)

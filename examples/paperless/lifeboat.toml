@@ -1,0 +1,29 @@
+# Example for a Paperless-ngx stack with services `webserver`, `db` and `broker`.
+# The built-in adapter adds the login page check, the document count and the
+# protected originals. Adjust service names to yours.
+version = 1
+
+[deployment]
+project = "paperless"          # see `docker compose ls`
+
+[candidate.images]
+webserver = "ghcr.io/paperless-ngx/paperless-ngx:2.20.15"
+
+[rehearsal]
+startup_timeout_secs = 900
+stability_window_secs = 30
+# The consume directory is a drop box, not state.
+skip_mounts = ["webserver:/usr/src/paperless/consume"]
+
+[resources]
+memory_mb_per_service = 1536
+
+# An authenticated check proves that documents are reachable through the API.
+# Export PAPERLESS_API_AUTH="Token <your token>" before running.
+[[checks.http]]
+id = "documents-api"
+service = "webserver"
+port = 8000
+path = "/api/documents/?page_size=1"
+headers_from_env = { Authorization = "PAPERLESS_API_AUTH" }
+measure = [{ name = "accessible documents", pointer = "/count", rule = "not_decreased" }]

@@ -1,0 +1,31 @@
+version = 1
+
+[deployment]
+project = "lbe2e"
+
+[rehearsal]
+startup_timeout_secs = 120
+stability_window_secs = 8
+
+[resources]
+memory_mb_per_service = 256
+min_free_disk_mb = 512
+
+[database]
+protected_tables = ["public.documents"]
+
+[files]
+protected = ["web:/media/originals"]
+
+[[checks.http]]
+id = "documents"
+service = "web"
+port = 8000
+path = "/api/documents"
+measure = [{ name = "documents", pointer = "/count", rule = "not_decreased" }]
+
+[[checks.sql]]
+id = "document-rows"
+service = "db"
+query = "select count(*) from documents"
+compare = "not_decreased"

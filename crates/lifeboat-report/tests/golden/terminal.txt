@@ -1,0 +1,36 @@
+
+FAIL  run 20261127193809-5699e3  project lbpl
+4 blocking problem(s) were observed. First: webserver becomes ready and stays ready — passed before, fails after.
+
+Upgrade
+  webserver: ghcr.io/paperless-ngx/paperless-ngx:2.18.4 -> ghcr.io/paperless-ngx/paperless-ngx:3.5.1
+
+Blocking findings
+  [Regression] webserver becomes ready and stays ready — passed before, fails after
+      candidate: stopped with exit code 1 after 3 restarts
+  [Regression] webserver runs without crashes or OOM kills — passed before, fails after
+      candidate: restarts: 3, killed for memory: false
+  [Regression] GET webserver:8000/accounts/login/ — passed before, fails after
+      candidate: request failed (curl exit 6): curl: (6) Could not resolve host: webserver
+  [Regression] GET webserver:8000/api/documents/?page_size=1 — passed before, fails after
+      candidate: request failed (curl exit 6): curl: (6) Could not resolve host: webserver
+
+For review (does not affect the verdict)
+  [Change to review] 3 unprotected files are changed after the upgrade
+      webserver:/usr/src/paperless/data/celerybeat-schedule.db, webserver:/usr/src/paperless/data/log/celery.log, webserver:/usr/src/paperless/data/log/paperless.log
+  [Documented requirement] Paperless-ngx: documented upgrade path
+      Upgrading to v3 is only supported from 2.20.15; upgrade to 2.20.15 first. Current version: 2.18.4; candidate: 3.5.1.
+
+Verification coverage (candidate)
+  Infrastructure    7 evaluated (7 mandatory), 0 unavailable
+  Database          4 evaluated (3 mandatory), 0 unavailable
+  Application       2 evaluated (2 mandatory), 0 unavailable
+  Files             3 evaluated (1 mandatory), 0 unavailable
+
+Not verified
+  - Row values: only schema and row counts are compared, not cell contents.
+  - External services: all outbound traffic is blocked, so integrations are untested.
+  - Anything not named by a check, including background jobs and user interfaces.
+
+Snapshot consistency: best-effort
+Production: only read. Nothing was stopped, upgraded or reconfigured.

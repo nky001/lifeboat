@@ -1,0 +1,32 @@
+# A minimal third-party adapter. See docs/ADAPTERS.md.
+schema = 1
+id = "example-wiki"
+name = "Example Wiki"
+maturity = "experimental"
+repositories = ["ghcr.io/example/wiki"]
+fatal_log_patterns = ["migration failed"]
+
+[[upgrade_paths]]
+candidate_at_least = "4.0.0"
+current_at_least = "3.9.0"
+message = "4.x can only be upgraded to from 3.9."
+reference = "https://example.invalid/upgrade-guide"
+
+[database]
+protected_tables = ["public.pages"]
+
+[[http]]
+id = "example-wiki.health"
+service = "@"
+port = 3000
+path = "/healthz"
+
+[[sql]]
+id = "example-wiki.pages"
+service = "@database"
+query = "select count(*) from pages"
+compare = "not_decreased"
+
+[files]
+protected = ["@:/data/attachments"]
+ignored = ["@:/data/cache"]

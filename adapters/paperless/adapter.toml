@@ -1,0 +1,52 @@
+# Paperless-ngx adapter. See docs/ADAPTERS.md
+schema = 1
+id = "paperless-ngx"
+name = "Paperless-ngx"
+# "experimental" until proven on large, real-world libraries.
+maturity = "experimental"
+repositories = [
+    "ghcr.io/paperless-ngx/paperless-ngx",
+    "paperlessngx/paperless-ngx",
+]
+fatal_log_patterns = [
+    "PostgreSQL 14 or later is required",
+    "PAPERLESS_SECRET_KEY is not set",
+    # paperless.E002, observed when skipping the required 2.20.15 step.
+    "Cannot upgrade to Paperless-ngx v3 from this version",
+    "django.db.utils.OperationalError",
+    "django.db.utils.ProgrammingError",
+    "django.db.utils.InternalError",
+]
+
+[[upgrade_paths]]
+candidate_at_least = "3.0.0"
+current_at_least = "2.20.15"
+message = "Upgrading to v3 is only supported from 2.20.15; upgrade to 2.20.15 first."
+reference = "https://docs.paperless-ngx.com/migration-v3/"
+
+[[required_env]]
+candidate_at_least = "3.0.0"
+name = "PAPERLESS_SECRET_KEY"
+reject = ["change-me"]
+message = "v3 requires PAPERLESS_SECRET_KEY to be set explicitly."
+reference = "https://docs.paperless-ngx.com/migration-v3/"
+
+[database]
+protected_tables = ["public.documents_document"]
+
+# "@" is the matched application service, "@database" its PostgreSQL service.
+[[http]]
+id = "paperless.login-page"
+service = "@"
+port = 8000
+path = "/accounts/login/"
+expect_status = [200]
+
+[[sql]]
+id = "paperless.document-count"
+service = "@database"
+query = "select count(*) from documents_document"
+compare = "not_decreased"
+
+[files]
+protected = ["@:/usr/src/paperless/media/documents/originals"]

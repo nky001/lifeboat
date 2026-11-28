@@ -1,0 +1,5 @@
+# Panicking helpers are banned in production paths (see workspace lints) but are
+# the clearest way to fail a test.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

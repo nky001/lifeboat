@@ -1,0 +1,46 @@
+# The disposable "production" deployment of the end-to-end tests.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: docs
+      # Means a single `$` in the container; checks that Compose escaping is undone.
+      POSTGRES_PASSWORD: "e2e-pa$$word-7f3a"
+      POSTGRES_DB: docs
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./seed.sql:/docker-entrypoint-initdb.d/seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U docs"]
+      interval: 2s
+      retries: 30
+
+  web:
+    image: lbe2e-app:1.0
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_USER: docs
+      DB_PASSWORD: "e2e-pa$$word-7f3a"
+      DB_NAME: docs
+      HOST_PROBE_IPS: "${HOST_PROBE_IPS:-}"
+    ports:
+      - "127.0.0.1:18080:8000"
+    volumes:
+      - media:/media
+      - ./uploads:/uploads
+      - ./app.ini:/etc/docs-app.ini:ro
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+      interval: 2s
+      retries: 10
+
+volumes:
+  pgdata:
+  media:

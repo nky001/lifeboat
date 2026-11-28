@@ -1,0 +1,66 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+license = "Apache-2.0"
+authors = ["nky001"]
+repository = "https://github.com/nky001/lifeboat"
+publish = false
+
+[workspace.dependencies]
+# Internal crates. Dependency direction is documented in docs/ARCHITECTURE.md.
+lifeboat-core = { path = "crates/lifeboat-core" }
+lifeboat-config = { path = "crates/lifeboat-config" }
+lifeboat-discovery = { path = "crates/lifeboat-discovery" }
+lifeboat-docker = { path = "crates/lifeboat-docker" }
+lifeboat-journal = { path = "crates/lifeboat-journal" }
+lifeboat-adapters = { path = "crates/lifeboat-adapters" }
+lifeboat-verify = { path = "crates/lifeboat-verify" }
+lifeboat-engine = { path = "crates/lifeboat-engine" }
+lifeboat-report = { path = "crates/lifeboat-report" }
+
+async-trait = "0.1"
+blake3 = "1.8"
+bollard = "0.21"
+bytes = "1"
+clap = { version = "4.6", features = ["derive", "env", "wrap_help"] }
+clap_complete = "4.6"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+jiff = { version = "1", features = ["serde"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tar = { version = "0.4", default-features = false }
+thiserror = "2"
+tokio = { version = "1.54", features = ["fs", "io-util", "macros", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-util = "0.7"
+toml = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Test-only
+proptest = "1"
+tempfile = "3"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
