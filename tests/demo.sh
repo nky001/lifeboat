@@ -48,7 +48,8 @@ rehearse() { # version
 
 rehearse 2.0
 expect "the broken upgrade fails" 1 $?
-if grep -q 'baseline 1200, candidate' "$WORK/2.0.txt"; then
+# The documentation site quotes these numbers.
+if grep -q 'baseline 1200, candidate 836' "$WORK/2.0.txt"; then
   printf '  ok    it names the missing books\n'
 else
   FAILURES=$((FAILURES + 1))

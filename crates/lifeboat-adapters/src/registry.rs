@@ -7,11 +7,11 @@ use crate::{AdapterError, Manifest};
 const BUILTIN: &[(&str, &str)] = &[
     (
         "builtin:immich",
-        include_str!("../../../adapters/immich/adapter.toml"),
+        include_str!("../adapters/immich/adapter.toml"),
     ),
     (
         "builtin:paperless-ngx",
-        include_str!("../../../adapters/paperless/adapter.toml"),
+        include_str!("../adapters/paperless/adapter.toml"),
     ),
 ];
 

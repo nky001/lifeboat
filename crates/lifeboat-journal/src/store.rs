@@ -115,10 +115,24 @@ fn create_private_dir(path: &Path) -> JournalResult<()> {
     Ok(())
 }
 
+/// SQLite would create the file readable by everyone, relying on the directory.
+fn create_private_file(path: &Path) -> JournalResult<()> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path).map(drop).map_err(io_error(path))
+}
+
 /// Prepares the state directory. Permissions are only ever changed on a
 /// directory Lifeboat created, an empty one, or one that already holds its
-/// journal. Anything else is refused untouched.
-fn claim_state_dir(root: &Path) -> JournalResult<()> {
+/// journal, and only when it belongs to `user`. Anything else is refused
+/// untouched.
+fn claim_state_dir(root: &Path, user: Option<u32>) -> JournalResult<()> {
+    ensure_owned(root, user)?;
     match std::fs::read_dir(root) {
         Ok(mut entries) => {
             if entries.next().is_some() && !root.join(DATABASE).is_file() {
@@ -128,18 +142,60 @@ fn claim_state_dir(root: &Path) -> JournalResult<()> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(io_error(root)(error)),
     }
+    std::fs::create_dir_all(root).map_err(io_error(root))?;
+    // Again: someone may have created it since it was found to be missing.
+    ensure_owned(root, user)?;
     create_private_dir(root)
 }
 
+/// Whoever owns a directory controls what is in it, whatever the modes of the
+/// files inside: they can replace them. That includes whoever owns a link
+/// pointing at it, since they can point it elsewhere.
+fn ensure_owned(path: &Path, user: Option<u32>) -> JournalResult<()> {
+    let Some(user) = user else {
+        return Ok(());
+    };
+    #[cfg(unix)]
+    for found in [std::fs::symlink_metadata(path), std::fs::metadata(path)] {
+        use std::os::unix::fs::MetadataExt;
+        match found {
+            Ok(metadata) if metadata.uid() != user => {
+                return Err(JournalError::ForeignStateDirectory(path.to_owned()));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(io_error(path)(error)),
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = (path, user);
+    Ok(())
+}
+
 const DATABASE: &str = "journal.db";
+
+/// The user this process acts as, when the platform can say.
+fn effective_user() -> Option<u32> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        std::fs::metadata("/proc/self").ok().map(|m| m.uid())
+    }
+    #[cfg(not(unix))]
+    {
+        None
+    }
+}
 
 impl Journal {
     /// Opens, creating if necessary, the journal in `root`. `new_install_id` is
     /// used only when the state directory is new.
     pub fn open(root: &Path, new_install_id: &InstallId) -> JournalResult<Self> {
-        claim_state_dir(root)?;
+        claim_state_dir(root, effective_user())?;
         // The database comes first: it is what marks the directory as ours.
-        let mut connection = Connection::open(root.join(DATABASE))?;
+        let database = root.join(DATABASE);
+        create_private_file(&database)?;
+        let mut connection = Connection::open(database)?;
         create_private_dir(&root.join("locks"))?;
         create_private_dir(&root.join("runs"))?;
         connection.busy_timeout(Duration::from_secs(10))?;
@@ -548,5 +604,57 @@ mod tests {
         assert!(j.request_cancel(&run_id()).unwrap());
         j.transition(&run_id(), RunState::Cancelled, "").unwrap();
         assert!(!j.request_cancel(&run_id()).unwrap());
+    }
+}
+
+#[cfg(test)]
+#[cfg(unix)]
+mod ownership_tests {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
+
+    use super::*;
+
+    fn mode(path: &Path) -> u32 {
+        std::fs::metadata(path).unwrap().permissions().mode() & 0o777
+    }
+
+    #[test]
+    fn a_state_directory_owned_by_someone_else_is_refused_untouched() {
+        let temp = tempfile::tempdir().unwrap();
+        let theirs = temp.path().join("prepared");
+        std::fs::create_dir(&theirs).unwrap();
+        std::fs::set_permissions(&theirs, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let owner = std::fs::metadata(&theirs).unwrap().uid();
+
+        let error = claim_state_dir(&theirs, Some(owner + 1)).unwrap_err();
+        assert!(
+            matches!(error, JournalError::ForeignStateDirectory(_)),
+            "{error}"
+        );
+        assert_eq!(mode(&theirs), 0o755);
+        claim_state_dir(&theirs, Some(owner)).unwrap();
+        assert_eq!(mode(&theirs), 0o700);
+    }
+
+    #[test]
+    fn a_link_planted_by_someone_else_is_not_followed() {
+        let temp = tempfile::tempdir().unwrap();
+        let target = temp.path().join("target");
+        std::fs::create_dir(&target).unwrap();
+        let link = temp.path().join("link");
+        symlink(&target, &link).unwrap();
+        let owner = std::fs::metadata(&target).unwrap().uid();
+        // Both belong to this user here; the check reads the link itself too.
+        claim_state_dir(&link, Some(owner)).unwrap();
+        assert!(claim_state_dir(&link, Some(owner + 1)).is_err());
+    }
+
+    #[test]
+    fn the_current_user_is_known_on_linux() {
+        let temp = tempfile::tempdir().unwrap();
+        assert_eq!(
+            effective_user(),
+            Some(std::fs::metadata(temp.path()).unwrap().uid())
+        );
     }
 }

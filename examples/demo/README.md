@@ -37,7 +37,7 @@ Answer `y`. After a minute or two you get **FAIL**, with the reason:
 
 ```text
 [Regression] GET app:8000/api/books: books
-    baseline 1200, candidate ... (rule: NotDecreased)
+    baseline 1200, candidate 836 (rule: NotDecreased)
 ```
 
 Every container was healthy, and the database still has all its rows. Only a

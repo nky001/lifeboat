@@ -119,6 +119,8 @@ pub(crate) struct FakeRuntime {
     pub(crate) hang_on_http: bool,
     /// `pg_dump` never returns, as when it waits for a lock.
     pub(crate) hang_on_dump: bool,
+    /// The production containers are paused: their processes resume later.
+    pub(crate) production_paused: bool,
     /// Stopping a database session fails.
     pub(crate) sessions_cannot_be_stopped: bool,
     /// Never finish this helper, to test cancellation.
@@ -139,6 +141,7 @@ impl Default for FakeRuntime {
             hang_on_copy: false,
             hang_on_dump: false,
             sessions_cannot_be_stopped: false,
+            production_paused: false,
             hang_on_http: false,
             state: Mutex::new(State::default()),
         }
@@ -321,7 +324,11 @@ impl ContainerRuntime for FakeRuntime {
             .is_some_and(|side| id.contains(&format!("-{side}-")));
         if PRODUCTION_CONTAINERS.contains(&id) {
             return Ok(Some(ContainerState {
-                status: ContainerStatus::Running,
+                status: if self.production_paused {
+                    ContainerStatus::Other
+                } else {
+                    ContainerStatus::Running
+                },
                 ..ContainerState::default()
             }));
         }

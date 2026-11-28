@@ -10,7 +10,7 @@ broke. Your live application is only ever read.
 [![CI](https://github.com/nky001/lifeboat/actions/workflows/ci.yml/badge.svg)](https://github.com/nky001/lifeboat/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/nky001/lifeboat)](https://github.com/nky001/lifeboat/releases)
 
-**[Install](docs/INSTALL.md)** · **[Try the five-minute demo](examples/demo/README.md)** · **[Use it in production](docs/PRODUCTION.md)**
+**[Documentation](https://lifeboat.niti.life)** · **[Install](docs/INSTALL.md)** · **[Try the five-minute demo](examples/demo/README.md)** · **[Use it in production](docs/PRODUCTION.md)**
 
 ---
 
@@ -141,17 +141,14 @@ vendor recommends. Each rehearsal starts from what production runs today.
 ### Install
 
 ```sh
-version=0.1.0
-name="lifeboat-$version-$(uname -m)-unknown-linux-musl"
-base="https://github.com/nky001/lifeboat/releases/download/v$version"
-curl -fL --remote-name-all "$base/$name.tar.gz" "$base/$name.tar.gz.sha256"
-sha256sum -c "$name.tar.gz.sha256" && tar -xzf "$name.tar.gz" &&
-  sudo install -m 0755 "$name/lifeboat" /usr/local/bin/lifeboat
+curl -fsSL https://raw.githubusercontent.com/nky001/lifeboat/main/scripts/install.sh | sh
 lifeboat doctor
 ```
 
-[docs/INSTALL.md](docs/INSTALL.md) covers verifying where the download came from,
-building from source and removing it.
+The [installer](scripts/install.sh) checks the download before copying one file,
+and never uses `sudo`. [docs/INSTALL.md](docs/INSTALL.md) covers installing by
+hand, verifying where the download came from, building from source and removing
+it.
 
 **Not ready to point it at your own system?** The
 [five-minute demo](examples/demo/README.md) creates a small app whose update
@@ -391,6 +388,7 @@ threat model before using it on systems that matter.
 |---|---|
 | [Install and remove](docs/INSTALL.md) | [Configuration](docs/CONFIGURATION.md) |
 | [Running in production](docs/PRODUCTION.md) | [Five-minute demo](examples/demo/README.md) |
+| [Use it as a Rust library](docs/LIBRARY.md) | [Changelog](CHANGELOG.md) |
 | [Architecture](docs/ARCHITECTURE.md) | [Threat model](docs/THREAT_MODEL.md) |
 | [Writing adapters](docs/ADAPTERS.md) | [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | [Contributing](CONTRIBUTING.md) | [Security policy](SECURITY.md) |

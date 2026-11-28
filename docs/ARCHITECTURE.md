@@ -6,22 +6,20 @@ Ports and adapters. The core does no I/O. Docker sits behind one trait,
 `ContainerRuntime`, and the engine only knows that trait. This lets the whole
 pipeline, including crashes and cancellation, run in fast tests without Docker.
 
-```mermaid
-flowchart TD
-    cli[lifeboat-cli<br/>arguments, wiring, output]
-    engine[lifeboat-engine<br/>planning, capture, isolation, rehearsal, recovery]
-    docker[lifeboat-docker<br/>Docker adapter]
-    discovery[lifeboat-discovery<br/>Compose to model]
-    report[lifeboat-report<br/>terminal, HTML, JUnit]
-    verify[lifeboat-verify<br/>evidence and comparison]
-    adapters[lifeboat-adapters<br/>application manifests]
-    config[lifeboat-config<br/>lifeboat.toml]
-    journal[lifeboat-journal<br/>SQLite and locks]
-    core[lifeboat-core<br/>model, policy, lifecycle, verdict, runtime trait]
+```text
+lifeboat          the command: arguments, wiring, output
+  |
+  +- engine       planning, capture, isolation, rehearsal, recovery
+  |    +- verify      evidence and comparison
+  |    +- adapters    application manifests
+  |    +- config      lifeboat.toml
+  |    +- journal     SQLite and locks
+  +- docker       the Docker implementation of the runtime trait
+  +- discovery    Compose to the deployment model
+  +- report       terminal, JSON, HTML and JUnit
 
-    cli --> engine & docker & discovery & report & journal & adapters & config
-    engine --> verify & adapters & config & journal & core
-    docker & discovery & report & verify & adapters & config & journal --> core
+every crate above depends on
+lifeboat-core     model, policy, lifecycle, verdict, runtime trait (no I/O)
 ```
 
 The engine does not depend on `lifeboat-docker`. Only the CLI joins them.
@@ -151,4 +149,4 @@ observes.
 | A snapshot backend | a capture strategy | `engine::snapshot` |
 | A check type | a type in `core::checks` and a collector | `verify`, `config`, `adapters` |
 | A report format | a function of `RunReport` | `report`, CLI |
-| An application | a manifest | `adapters/` only; see [ADAPTERS.md](ADAPTERS.md) |
+| An application | a manifest | `crates/lifeboat-adapters/adapters/` and its registry; see [ADAPTERS.md](ADAPTERS.md) |

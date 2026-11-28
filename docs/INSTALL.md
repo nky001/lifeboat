@@ -3,13 +3,25 @@
 Requirements: Linux x86-64 or ARM64, Docker Engine 28.0 or newer with the Compose
 plugin, and permission to use the Docker socket.
 
+## Quick install
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/nky001/lifeboat/main/scripts/install.sh | sh
+lifeboat doctor
+```
+
+The [script](../scripts/install.sh) is short: read it first if you like. It
+downloads the latest release over HTTPS, checks its SHA-256 and copies one file to
+`~/.local/bin`, or to `/usr/local/bin` when run as root. It never uses `sudo`.
+`LIFEBOAT_VERSION` and `LIFEBOAT_INSTALL_DIR` change what and where.
+
 ## Download a release
 
 Releases are single, statically linked binaries for x86-64 and ARM64, so the same
 file runs on any Linux distribution.
 
 ```sh
-version=0.1.0
+version=0.1.1
 name="lifeboat-$version-$(uname -m)-unknown-linux-musl"
 base="https://github.com/nky001/lifeboat/releases/download/v$version"
 curl -fL --remote-name-all "$base/$name.tar.gz" "$base/$name.tar.gz.sha256"
@@ -27,7 +39,7 @@ repository's release workflow, use the GitHub CLI:
 gh attestation verify "$name.tar.gz" --repo nky001/lifeboat
 ```
 
-Nothing here runs a script from the network.
+These steps run no script from the network.
 
 ## Build from source
 
@@ -55,7 +67,7 @@ Lifeboat's.
 ```sh
 lifeboat cleanup --all
 rm -r "${XDG_STATE_HOME:-$HOME/.local/state}/lifeboat"
-sudo rm /usr/local/bin/lifeboat          # or: cargo uninstall lifeboat-cli
+sudo rm /usr/local/bin/lifeboat          # or: cargo uninstall lifeboat
 ```
 
 Lifeboat installs no service, daemon or configuration outside its state directory

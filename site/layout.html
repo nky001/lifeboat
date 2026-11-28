@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="Try an upgrade of a Docker Compose app on an isolated copy of your own data before you run it for real.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Source+Code+Pro:wght@400;600&family=Source+Sans+3:wght@400;600&display=swap">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+</head>
+<body class="{{kind}}">
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <a class="brand" href="index.html"><img src="assets/icon.svg" alt="" width="28" height="28">Lifeboat</a>
+  <div class="search" role="search">
+    <input type="search" id="search" placeholder="Search the docs" autocomplete="off" aria-label="Search the docs" aria-controls="results">
+    <ul id="results" hidden></ul>
+  </div>
+  <a href="install.html">Install</a>
+  <a href="{{repository}}">GitHub</a>
+</header>
+<div class="frame">
+  <nav aria-label="Documentation">
+    <details open><summary>All pages</summary>{{nav}}</details>
+  </nav>
+  <main id="main">{{content}}</main>
+</div>
+<footer>
+  <p>Open source under Apache-2.0. Lifeboat is version 0.x and has had no independent security audit.</p>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

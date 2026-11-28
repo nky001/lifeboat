@@ -96,6 +96,10 @@ impl From<JournalError> for CliError {
                 error.to_string(),
                 "Wait for it to finish, or stop it with `lifeboat runs cancel <run>`.",
             ),
+            JournalError::ForeignStateDirectory(_) => Self::usage(
+                error.to_string(),
+                "Use a --state-dir owned by the user running Lifeboat.",
+            ),
             JournalError::NotAStateDirectory(_) => Self::usage(
                 error.to_string(),
                 "Pass --state-dir a new or empty directory used only by Lifeboat.",

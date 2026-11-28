@@ -7,3 +7,4 @@
 tests/e2e/fixtures/stack/uploads/
 graphify-out/
 /dist/
+/site/_build/

@@ -119,8 +119,10 @@ async fn terminate(
         .inspect_container(&session.container)
         .await
         .map_err(|e| e.to_string())?;
-    // Nothing can be running in a container that is gone or stopped.
-    if !state.is_some_and(|s| s.status == ContainerStatus::Running) {
+    // Nothing can be running in a container that is gone or has stopped. A paused
+    // or restarting one is not that: asking it fails, and the record is kept.
+    if state.is_none_or(|s| matches!(s.status, ContainerStatus::Created | ContainerStatus::Exited))
+    {
         return Ok(());
     }
     let sql = format!(

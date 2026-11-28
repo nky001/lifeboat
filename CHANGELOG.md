@@ -4,6 +4,24 @@ Versions follow [SemVer](https://semver.org/). Before 1.0, a minor version may
 break compatibility. The configuration `version` and the report `schema_version`
 are versioned separately.
 
+## 0.1.1
+
+Security fixes. Upgrade from 0.1.0.
+
+- A `--state-dir` that belongs to another user, directly or through a link, is
+  refused untouched. Its owner could otherwise have replaced Lifeboat's records,
+  and read HTML and JUnit reports, which were readable by everyone. All files in
+  the state directory are now created readable by their owner only.
+- An export left in a paused database container is no longer treated as ended.
+- Release builds use GitHub Actions pinned to exact commits.
+
+Also:
+
+- An installer script that verifies the download before installing it.
+- Clear reasons when Docker cannot be reached, such as missing permission.
+- Crates prepared for crates.io: the command is the `lifeboat` crate, and
+  `lifeboat-engine` has a library example.
+
 ## 0.1.0
 
 First release.

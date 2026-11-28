@@ -63,5 +63,5 @@ tables are dropped, and the coverage section says the database was not verified.
 - Cite a primary source for every requirement.
 - Do not add checks that need credentials; users add those in `lifeboat.toml`.
 
-To contribute a built-in adapter, add `adapters/<name>/adapter.toml`, register it
+To contribute a built-in adapter, add `crates/lifeboat-adapters/adapters/<name>/adapter.toml`, register it
 in `crates/lifeboat-adapters/src/registry.rs`, and add resolution tests.

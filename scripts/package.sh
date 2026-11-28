@@ -21,7 +21,7 @@ version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
 name="lifeboat-${version}-${target}"
 out="${CARGO_TARGET_DIR:-target}"
 
-cargo build --release --locked --target "$target" -p lifeboat-cli
+cargo build --release --locked --target "$target" -p lifeboat
 
 rm -rf "dist/$name"
 mkdir -p "dist/$name"

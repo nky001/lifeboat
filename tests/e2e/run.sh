@@ -348,6 +348,8 @@ if wanted commands; then
     done
     lifeboat cleanup "$RUN" >/dev/null 2>&1 && ok "cleanup <run>" || bad "cleanup <run>"
     lifeboat runs list | grep -q "$RUN" && ok "runs list" || bad "runs list"
+    expect "no file in the state directory is readable by other users" "" \
+      "$(find "$STATE/runs" -type f -perm /077 -printf '%f ' )"
     lifeboat adapters list >/dev/null 2>&1 && ok "adapters list" || bad "adapters list"
     lifeboat completions bash >/dev/null 2>&1 && ok "completions" || bad "completions"
     (cd "$WORK/stack" && "$LIFEBOAT" --state-dir "$STATE" --config "$WORK/new.toml" init) >/dev/null 2>"$WORK/init.log" &&

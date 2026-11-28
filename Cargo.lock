@@ -812,18 +812,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "lifeboat-adapters"
-version = "0.1.0"
-dependencies = [
- "lifeboat-core",
- "serde",
- "thiserror",
- "toml",
-]
-
-[[package]]
-name = "lifeboat-cli"
-version = "0.1.0"
+name = "lifeboat"
+version = "0.1.1"
 dependencies = [
  "blake3",
  "clap",
@@ -847,8 +837,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "lifeboat-adapters"
+version = "0.1.1"
+dependencies = [
+ "lifeboat-core",
+ "serde",
+ "thiserror",
+ "toml",
+]
+
+[[package]]
 name = "lifeboat-config"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lifeboat-core",
  "serde",
@@ -859,7 +859,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "bytes",
@@ -872,7 +872,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-discovery"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lifeboat-core",
  "serde",
@@ -883,7 +883,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-docker"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "bollard",
@@ -891,13 +891,14 @@ dependencies = [
  "futures-util",
  "lifeboat-core",
  "serde_json",
+ "thiserror",
  "tokio",
  "tracing",
 ]
 
 [[package]]
 name = "lifeboat-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-trait",
  "blake3",
@@ -907,6 +908,8 @@ dependencies = [
  "lifeboat-adapters",
  "lifeboat-config",
  "lifeboat-core",
+ "lifeboat-discovery",
+ "lifeboat-docker",
  "lifeboat-journal",
  "lifeboat-verify",
  "serde",
@@ -921,7 +924,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-journal"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "jiff",
  "lifeboat-core",
@@ -933,7 +936,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-report"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lifeboat-core",
  "serde_json",
@@ -941,7 +944,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-verify"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "blake3",
  "bytes",

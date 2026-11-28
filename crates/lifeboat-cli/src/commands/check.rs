@@ -137,6 +137,19 @@ pub(super) fn parse_run(value: &str) -> Result<RunId, CliError> {
     })
 }
 
+/// Reports quote application logs, so only their owner may read them.
+fn write_owner_only(path: &std::path::Path, content: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path)?.write_all(content)
+}
+
 fn present(
     ui: &Ui,
     journal: &Journal,
@@ -154,7 +167,7 @@ fn present(
             ReportFormat::Junit => ("junit.xml", render_junit(report)),
         };
         let path = dir.join(name);
-        std::fs::write(&path, content)
+        write_owner_only(&path, content.as_bytes())
             .map_err(|e| CliError::io(&format!("cannot write {}", path.display()), e))?;
         written.push(path);
     }

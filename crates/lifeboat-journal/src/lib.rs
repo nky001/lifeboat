@@ -37,6 +37,13 @@ pub enum JournalError {
         .0.display()
     )]
     NotAStateDirectory(std::path::PathBuf),
+    /// The directory, or the link to it, belongs to another user.
+    #[error(
+        "{} belongs to another user, who could read or change copies of production data \
+         kept there; nothing in it was changed",
+        .0.display()
+    )]
+    ForeignStateDirectory(std::path::PathBuf),
     /// No such run.
     #[error("run {0} does not exist")]
     UnknownRun(String),

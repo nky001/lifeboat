@@ -1,0 +1,2 @@
+# Only used to build the documentation site.
+markdown==3.11.4

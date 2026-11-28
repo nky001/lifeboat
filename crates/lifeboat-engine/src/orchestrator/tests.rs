@@ -581,3 +581,19 @@ async fn every_export_is_named_and_gives_up_on_locks() {
             .any(|(c, _)| c.iter().any(|a| a.contains("pg_terminate_backend")))
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn an_export_in_a_paused_container_is_not_forgotten() {
+    let fixture = fixture(FakeRuntime {
+        production_paused: true,
+        // A paused container accepts no commands.
+        sessions_cannot_be_stopped: true,
+        ..blocked_dump()
+    });
+    crash_after(&fixture, CONFIG).await;
+    fixture.engine.reconcile().unwrap();
+    let report = fixture.engine.cleanup(&run_id()).await.unwrap();
+    assert!(!report.is_complete(), "{report:?}");
+    let again = fixture.engine.cleanup(&run_id()).await.unwrap();
+    assert!(!again.is_complete(), "the record was dropped: {again:?}");
+}

@@ -3,25 +3,28 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.92"
 license = "Apache-2.0"
 authors = ["nky001"]
 repository = "https://github.com/nky001/lifeboat"
-publish = false
+publish = true
+homepage = "https://lifeboat.niti.life"
+keywords = ["docker", "docker-compose", "upgrade", "backup", "devops"]
+categories = ["command-line-utilities"]
 
 [workspace.dependencies]
 # Internal crates. Dependency direction is documented in docs/ARCHITECTURE.md.
-lifeboat-core = { path = "crates/lifeboat-core" }
-lifeboat-config = { path = "crates/lifeboat-config" }
-lifeboat-discovery = { path = "crates/lifeboat-discovery" }
-lifeboat-docker = { path = "crates/lifeboat-docker" }
-lifeboat-journal = { path = "crates/lifeboat-journal" }
-lifeboat-adapters = { path = "crates/lifeboat-adapters" }
-lifeboat-verify = { path = "crates/lifeboat-verify" }
-lifeboat-engine = { path = "crates/lifeboat-engine" }
-lifeboat-report = { path = "crates/lifeboat-report" }
+lifeboat-core = { path = "crates/lifeboat-core", version = "0.1.1" }
+lifeboat-config = { path = "crates/lifeboat-config", version = "0.1.1" }
+lifeboat-discovery = { path = "crates/lifeboat-discovery", version = "0.1.1" }
+lifeboat-docker = { path = "crates/lifeboat-docker", version = "0.1.1" }
+lifeboat-journal = { path = "crates/lifeboat-journal", version = "0.1.1" }
+lifeboat-adapters = { path = "crates/lifeboat-adapters", version = "0.1.1" }
+lifeboat-verify = { path = "crates/lifeboat-verify", version = "0.1.1" }
+lifeboat-engine = { path = "crates/lifeboat-engine", version = "0.1.1" }
+lifeboat-report = { path = "crates/lifeboat-report", version = "0.1.1" }
 
 async-trait = "0.1"
 blake3 = "1.8"

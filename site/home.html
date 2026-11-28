@@ -1,0 +1,71 @@
+<section class="hero">
+  <h1>Try the upgrade before you run it.</h1>
+  <p class="lede">Lifeboat copies your running Docker Compose app and its data into two sealed test environments, one on today's version and one on the new one, then tells you what the new version broke. Your live app is only read.</p>
+
+  <figure class="drill" aria-labelledby="drill-title">
+    <figcaption id="drill-title">A real result from the <a href="demo.html">five-minute demo</a>. The new version starts, passes its health check and keeps every database row, but:</figcaption>
+    <ol>
+      <li>
+        <span class="who">Your live app</span>
+        <span class="count">1,200</span>
+        <span class="what">books visible. Only read.</span>
+      </li>
+      <li>
+        <span class="who">Copy on today's version</span>
+        <span class="count">1,200</span>
+        <span class="what">books visible</span>
+      </li>
+      <li class="broken">
+        <span class="who">Copy on the new version</span>
+        <span class="count">836</span>
+        <span class="what">books visible. 364 are hidden.</span>
+      </li>
+    </ol>
+    <p class="verdict"><strong>FAIL</strong> Do not upgrade.</p>
+  </figure>
+</section>
+
+<section>
+  <h2>Install</h2>
+  <p>Linux on x86-64 or ARM64, with Docker Engine 28 or newer and the Compose plugin.</p>
+  <pre><code>curl -fsSL https://raw.githubusercontent.com/nky001/lifeboat/main/scripts/install.sh | sh
+lifeboat doctor</code></pre>
+  <p>The installer checks the download before copying one file, and never uses <code>sudo</code>. <a href="install.html">Install by hand or verify where it came from</a>. Current version: {{version}}.</p>
+</section>
+
+<section>
+  <h2>Then rehearse your own upgrade</h2>
+  <ol class="steps">
+    <li><pre><code>lifeboat init</code></pre><p>Writes <code>lifeboat.toml</code> for the stack you are running.</p></li>
+    <li><pre><code>lifeboat plan --candidate app=example/app:2.0</code></pre><p>Changes nothing. Shows what would be copied and why a rehearsal might be unsafe.</p></li>
+    <li><pre><code>lifeboat check --candidate app=example/app:2.0</code></pre><p>Asks first, then runs the rehearsal and gives a verdict with the evidence.</p></li>
+  </ol>
+  <p>Add a check for what your users care about, such as how many documents they can see. That is what catches the failures health checks miss. <a href="configuration.html">Writing checks</a>.</p>
+</section>
+
+<section>
+  <h2>Tried on real releases</h2>
+  <p>Run against published images with small test libraries.</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Upgrade</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Paperless-ngx 2.18.4 to 3.5.1</td><td><span class="fail">FAIL</span> The upgrade path is not supported</td></tr>
+      <tr><td>Paperless-ngx 2.20.15 to 3.5.1, without the new secret key</td><td><span class="fail">FAIL</span> The required setting is missing</td></tr>
+      <tr><td>Immich 1.131.3 to 1.137.0</td><td><span class="fail">FAIL</span> The database migration fails</td></tr>
+      <tr><td>Paperless-ngx 2.20.15 to 3.5.1, with the new settings</td><td><span class="pass">PASS</span> All documents still reachable</td></tr>
+      <tr><td>Immich 1.131.3 to 1.132.3</td><td><span class="pass">PASS</span> All assets still reachable</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <h2>Built to run next to production</h2>
+  <ul>
+    <li>Production data is never changed. Volumes are mounted read-only and nothing is stopped or restarted.</li>
+    <li>Test environments have no route to the internet or to the host, and Lifeboat proves it before starting your app.</li>
+    <li>Cancel a run and its database export stops too. After a crash, <code>lifeboat cleanup</code> removes what was left.</li>
+  </ul>
+  <p>It does cost your live system some load. Read <a href="production.html">Running in production</a> and the <a href="threat-model.html">threat model</a> first. A pass means the checks you chose passed. It does not replace a backup.</p>
+</section>
