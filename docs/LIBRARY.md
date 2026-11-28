@@ -10,6 +10,13 @@ interfaces Lifeboat keeps compatible.
 
 ## The crates
 
+All are on [crates.io](https://crates.io/crates/lifeboat-engine). To depend on
+the engine:
+
+```sh
+cargo add lifeboat-engine@=0.1.1
+```
+
 | Crate | What you would use it for |
 |---|---|
 | `lifeboat-engine` | Planning and running a rehearsal |

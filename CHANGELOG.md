@@ -19,7 +19,7 @@ Also:
 
 - An installer script that verifies the download before installing it.
 - Clear reasons when Docker cannot be reached, such as missing permission.
-- Crates prepared for crates.io: the command is the `lifeboat` crate, and
+- Published on crates.io: the command is the `lifeboat` crate, and
   `lifeboat-engine` has a library example.
 
 ## 0.1.0

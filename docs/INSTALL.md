@@ -41,9 +41,21 @@ gh attestation verify "$name.tar.gz" --repo nky001/lifeboat
 
 These steps run no script from the network.
 
+## Install with Cargo
+
+With Rust 1.92 or newer and a C compiler, build the published version from
+[crates.io](https://crates.io/crates/lifeboat):
+
+```sh
+cargo install lifeboat --locked
+lifeboat doctor
+```
+
+Cargo puts the program in `~/.cargo/bin`. Run the same command again to upgrade.
+
 ## Build from source
 
-With Rust stable and a C compiler:
+From a checkout of the repository:
 
 ```sh
 cargo install --path crates/lifeboat-cli --locked

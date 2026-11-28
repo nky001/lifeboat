@@ -145,6 +145,13 @@ curl -fsSL https://raw.githubusercontent.com/nky001/lifeboat/main/scripts/instal
 lifeboat doctor
 ```
 
+If you have Rust 1.92 or newer and a C compiler, you can instead build it from
+[crates.io](https://crates.io/crates/lifeboat):
+
+```sh
+cargo install lifeboat --locked
+```
+
 The [installer](scripts/install.sh) checks the download before copying one file,
 and never uses `sudo`. [docs/INSTALL.md](docs/INSTALL.md) covers installing by
 hand, verifying where the download came from, building from source and removing
