@@ -15,6 +15,7 @@ PROJECT="lbe2e"
 WORK="$(mktemp -d /tmp/lbe2e.XXXXXX)"
 STATE="$WORK/state"
 HOST_PID=""
+CHECK_PID=""
 FAILURES=0
 PASSES=0
 SECRET='e2e-pa$word-7f3a'
@@ -28,13 +29,29 @@ expect() { # description expected actual
 
 compose() { docker compose -p "$PROJECT" -f "$WORK/stack/compose.yaml" "$@"; }
 
+# Ctrl-C reaches every process in the terminal's group, so each cleanup step runs
+# in its own session. Pressing it again cannot leave resources behind.
 teardown() {
+  trap '' INT TERM HUP
   [ -n "$HOST_PID" ] && kill "$HOST_PID" 2>/dev/null
-  "$LIFEBOAT" --state-dir "$STATE" cleanup --all >/dev/null 2>&1
-  compose down --volumes --remove-orphans >/dev/null 2>&1
+  if [ -n "$CHECK_PID" ] && kill -0 "$CHECK_PID" 2>/dev/null; then
+    kill -INT "$CHECK_PID"
+    wait "$CHECK_PID" 2>/dev/null
+  fi
+  setsid --wait "$LIFEBOAT" --state-dir "$STATE" cleanup --all >/dev/null 2>&1
+  setsid --wait docker compose -p "$PROJECT" -f "$WORK/stack/compose.yaml"     down --volumes --remove-orphans >/dev/null 2>&1
   [ "${KEEP_WORK:-}" = 1 ] || rm -rf "$WORK"
 }
+
+# Without this, an interrupted check would only end its own scenario.
+interrupted() {
+  printf '
+interrupted: removing the test resources, please wait
+' >&2
+  exit 130
+}
 trap teardown EXIT
+trap interrupted INT TERM HUP
 
 lifeboat() {
   (cd "$WORK/stack" && "$LIFEBOAT" --state-dir "$STATE" --config lifeboat.toml "$@")
@@ -94,6 +111,8 @@ PY
 scenario() { # name candidate expected-verdict expected-exit [finding-regex...]
   say "scenario $1: web -> $2"
   local out="$WORK/$1.json" code
+  printf '  running; live progress: %s
+' "$WORK/$1.log"
   lifeboat check --candidate "web=$2" --yes --json >"$out" 2>"$WORK/$1.log"
   code=$?
   expect "exit code" "$4" "$code"
