@@ -1,12 +1,13 @@
 # Try it in five minutes
 
 This demo creates a small pretend "production" app called Shelf, then rehearses
-two upgrades of it. It touches nothing else on your machine and publishes no
-ports.
+upgrades of it. It touches nothing else on your machine and publishes no ports.
 
 Shelf 2.0 has a bug planted on purpose. It starts, passes its health check and
 keeps every row in the database, but hundreds of books disappear from the
-catalogue. Shelf 2.1 fixes it.
+catalogue. Shelf 2.1 fixes it. Shelf 2.1 only adds to the database, so you can go
+back from it. Shelf 3.0 rewrites the database in a way 1.0 cannot read, and the
+last step shows how Lifeboat tells you that before you upgrade.
 
 You need [Lifeboat installed](../../docs/INSTALL.md), Docker Engine 28 or newer
 with the Compose plugin, and a copy of this repository. Run everything from this
@@ -17,7 +18,7 @@ directory.
 ```sh
 cd examples/demo
 
-for version in 1.0 2.0 2.1; do
+for version in 1.0 2.0 2.1 3.0; do
   docker build --build-arg APP_VERSION=$version -t lifeboat-demo/shelf:$version app
 done
 
@@ -60,12 +61,33 @@ This one is **PASS**. Open the report in a browser if you like:
 lifeboat report --format html --output report.html
 ```
 
-## 4. Remove the demo
+## 4. Can you go back?
+
+A passing upgrade can still be one-way. Add `--rollback` and Lifeboat also starts
+the **old** version on the upgraded data:
+
+```sh
+lifeboat check --candidate app=lifeboat-demo/shelf:2.1 --rollback
+```
+
+Shelf 2.1 only adds a column, so the result includes `Rollback  SAFE`. Now try 3.0:
+
+```sh
+lifeboat check --candidate app=lifeboat-demo/shelf:3.0 --rollback
+```
+
+The upgrade itself passes, and the report says `Rollback  UNSAFE`: Shelf 1.0
+cannot run on the data Shelf 3.0 leaves behind, so after upgrading, going back
+would mean restoring a backup. By default this is advice and the exit code stays
+0. With `--rollback=require` it becomes a failure (exit code 1). See
+[Rehearsing the way back](../../docs/ROLLBACK.md).
+
+## 5. Remove the demo
 
 ```sh
 lifeboat cleanup --all
 docker compose down --volumes
-docker image rm lifeboat-demo/shelf:1.0 lifeboat-demo/shelf:2.0 lifeboat-demo/shelf:2.1
+docker image rm lifeboat-demo/shelf:1.0 lifeboat-demo/shelf:2.0 lifeboat-demo/shelf:2.1 lifeboat-demo/shelf:3.0
 rm -f report.html
 ```
 

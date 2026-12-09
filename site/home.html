@@ -1,6 +1,7 @@
 <section class="hero">
   <h1>Try the upgrade before you run it.</h1>
   <p class="lede">Lifeboat copies your running Docker Compose app and its data into two sealed test environments, one on today's version and one on the new one, then tells you what the new version broke. Your live app is only read.</p>
+  <p class="definition"><strong>Lifeboat</strong> is a free, open-source command-line tool for Docker Compose. It rehearses an upgrade on a copy of your own data and tells you, before you upgrade, whether the new version works and whether you could go back.</p>
 
   <figure class="drill" aria-labelledby="drill-title">
     <figcaption id="drill-title">A real result from the <a href="demo.html">five-minute demo</a>. The new version starts, passes its health check and keeps every database row, but:</figcaption>
@@ -43,6 +44,21 @@ lifeboat doctor</code></pre>
   <p>Add a check for what your users care about, such as how many documents they can see. That is what catches the failures health checks miss. <a href="configuration.html">Writing checks</a>.</p>
 </section>
 
+<section id="rollback">
+  <h2>And can you go back?</h2>
+  <p>A passing upgrade can still be one-way. Add <code>--rollback</code> and Lifeboat also starts your <em>old</em> version on the data the new one left behind, so you know before you commit.</p>
+  <pre><code>lifeboat check --candidate app=example/app:2.0 --rollback</code></pre>
+  <p>The report then has a line such as <code>Rollback  SAFE</code> when the old version still works on the upgraded data, or <code>Rollback  UNSAFE</code> when it does not. <code>--rollback=require</code> turns an unsafe or unverified rollback into a failed run, for pipelines. <a href="rollback.html">How rollback rehearsal works</a>.</p>
+</section>
+
+<section id="agents">
+  <h2>Built for AI agents too</h2>
+  <p><code>lifeboat mcp</code> is a <a href="https://modelcontextprotocol.io">Model Context Protocol</a> server. An agent can inspect a deployment, plan an upgrade, start a rehearsal and read the verdict through nine validated tools, and it cannot read production without explicit confirmation. The rehearsal keeps running if the agent disconnects, and results come back as compact JSON with clear next actions.</p>
+  <pre><code>lifeboat mcp
+lifeboat report --format summary</code></pre>
+  <p><a href="mcp.html">Connecting an agent</a>.</p>
+</section>
+
 <section>
   <h2>Tried on real releases</h2>
   <p>Run against published images with small test libraries.</p>
@@ -68,4 +84,27 @@ lifeboat doctor</code></pre>
     <li>Cancel a run and its database export stops too. After a crash, <code>lifeboat cleanup</code> removes what was left.</li>
   </ul>
   <p>It does cost your live system some load. Read <a href="production.html">Running in production</a> and the <a href="threat-model.html">threat model</a> first. A pass means the checks you chose passed. It does not replace a backup.</p>
+</section>
+
+<section id="facts">
+  <h2>At a glance</h2>
+  <div class="scroll">
+  <table>
+    <tbody>
+      <tr><th scope="row">What it does</th><td>Rehearses a Docker Compose upgrade on an isolated copy of your data and reports the result</td></tr>
+      <tr><th scope="row">Verdicts</th><td>PASS, FAIL, INCONCLUSIVE, BLOCKED, CANCELLED, each with its own exit code</td></tr>
+      <tr><th scope="row">Runs on</th><td>Linux x86-64 and ARM64 with Docker Engine 28 or newer and the Compose plugin</td></tr>
+      <tr><th scope="row">Databases rehearsed</th><td>PostgreSQL. MySQL, MariaDB and MongoDB are refused. SQLite and Redis files are copied without consistency guarantees</td></tr>
+      <tr><th scope="row">Reports</th><td>Terminal, JSON, HTML and JUnit, plus a compact summary for agents</td></tr>
+      <tr><th scope="row">Install</th><td>Checksum-verified installer, release binary, or <code>cargo install lifeboat</code></td></tr>
+      <tr><th scope="row">Version</th><td>{{version}}, written in Rust</td></tr>
+      <tr><th scope="row">License</th><td>Apache-2.0, free to use</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="faq">
+  <h2>Questions</h2>
+  {{faq}}
 </section>

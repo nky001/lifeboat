@@ -4,12 +4,38 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{title}}</title>
-<meta name="description" content="Try an upgrade of a Docker Compose app on an isolated copy of your own data before you run it for real.">
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{canonical}}">
+<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3f7f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1e29" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Lifeboat">
+<meta property="og:type" content="{{og_type}}">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:image" content="{{site_url}}/assets/og.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Lifeboat: try the upgrade before you run it, on a copy of your data">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{title}}">
+<meta name="twitter:description" content="{{description}}">
+<meta name="twitter:image" content="{{site_url}}/assets/og.png">
+<meta name="twitter:image:alt" content="Lifeboat: try the upgrade before you run it, on a copy of your data">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="alternate" type="text/plain" href="llms.txt" title="Lifeboat summary for language models">
+<link rel="sitemap" type="application/xml" href="sitemap.xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Source+Code+Pro:wght@400;600&family=Source+Sans+3:wght@400;600&display=swap">
 <link rel="stylesheet" href="assets/style.css">
-<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<script type="application/ld+json">{{jsonld}}</script>
 </head>
 <body class="{{kind}}">
 <a class="skip" href="#main">Skip to content</a>
@@ -29,7 +55,8 @@
   <main id="main">{{content}}</main>
 </div>
 <footer>
-  <p>Open source under Apache-2.0. Lifeboat is version 0.x and has had no independent security audit.</p>
+  <p>Open source under Apache-2.0. Lifeboat is version 0.x and has had no independent security audit. Documentation for version {{version}}.</p>
+  <p><a href="llms.txt">llms.txt</a> · <a href="sitemap.xml">Sitemap</a> · <a href="{{repository}}/releases">Releases</a> · <a href="https://crates.io/crates/lifeboat">crates.io</a></p>
 </footer>
 <script src="assets/site.js"></script>
 </body>

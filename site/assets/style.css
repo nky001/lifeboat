@@ -183,3 +183,15 @@ footer { max-width: 74rem; margin: 0 auto; padding: 1.5rem 1.25rem 2.5rem; color
   .drill li:first-child { padding-left: 0.9rem; border-left: 3px solid var(--line); }
   .drill li.broken { border-color: var(--fail); }
 }
+
+.definition { max-width: 44rem; margin: -1rem 0 2rem; padding-left: 1rem; border-left: 4px solid var(--orange); }
+.home section > h2 { margin-top: 2.5rem; }
+.home table th[scope="row"] { width: 11rem; font-weight: 600; white-space: nowrap; }
+.faq details { border-bottom: 1px solid var(--line); padding: 0.1rem 0; max-width: 44rem; }
+.faq summary { cursor: pointer; font-weight: 600; padding: 0.7rem 0; }
+.faq summary:hover { color: var(--link); }
+.faq details p { margin: 0 0 0.9rem; color: var(--muted); }
+footer p { margin: 0.25rem 0; }
+@media (max-width: 52rem) {
+  .home table th[scope="row"] { white-space: normal; width: auto; }
+}

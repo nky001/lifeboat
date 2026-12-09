@@ -21,7 +21,7 @@ Releases are single, statically linked binaries for x86-64 and ARM64, so the sam
 file runs on any Linux distribution.
 
 ```sh
-version=0.1.1
+version=0.2.1
 name="lifeboat-$version-$(uname -m)-unknown-linux-musl"
 base="https://github.com/nky001/lifeboat/releases/download/v$version"
 curl -fL --remote-name-all "$base/$name.tar.gz" "$base/$name.tar.gz.sha256"

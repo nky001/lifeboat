@@ -19,7 +19,9 @@ broke. Your live application is only ever read.
 - [Where it fits](#where-it-fits)
 - [Getting started](#getting-started)
 - [Teaching it what "working" means](#teaching-it-what-working-means)
+- [Can you go back?](#can-you-go-back)
 - [Running it as part of your process](#running-it-as-part-of-your-process)
+- [Using it from AI agents](#using-it-from-ai-agents)
 - [How it works](#how-it-works)
 - [Why it is safe to point at a live system](#why-it-is-safe-to-point-at-a-live-system)
 - [What it cannot do](#what-it-cannot-do)
@@ -245,6 +247,21 @@ All options are in [docs/CONFIGURATION.md](docs/CONFIGURATION.md). There are
 built-in adapters for Paperless-ngx and Immich, and you can
 [write your own](docs/ADAPTERS.md).
 
+## Can you go back?
+
+An upgrade that passes can still be one-way. With `--rollback`, Lifeboat also
+starts your **old** version on the data the new version left behind, and reports
+whether going back is `SAFE`, `UNSAFE` or `UNVERIFIED` before you commit:
+
+```sh
+lifeboat check --candidate app=example/app:2.0 --rollback          # advice
+lifeboat check --candidate app=example/app:2.0 --rollback=require  # fail on it
+```
+
+An `UNSAFE` result does not mean "do not upgrade". It means "take a backup you
+have restored before, because there is no way back without one". See
+[Rehearsing the way back](docs/ROLLBACK.md).
+
 ## Running it as part of your process
 
 ### Reading the result
@@ -316,6 +333,15 @@ If a run was killed, or you pressed Ctrl+C twice, run `lifeboat cleanup --all`
 straight away: a database export may still be running.
 [More](docs/PRODUCTION.md#cancelling-and-recovering).
 
+## Using it from AI agents
+
+`lifeboat mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
+server, so an agent can inspect a deployment, plan an upgrade, start a rehearsal
+and read the verdict through nine validated tools. Starting a rehearsal, the one
+step that reads production, needs explicit confirmation, and the run keeps going
+if the agent disconnects. `lifeboat report --format summary` gives scripts the
+same compact JSON digest. See [Using Lifeboat over MCP](docs/MCP.md).
+
 ## How it works
 
 ```mermaid
@@ -379,6 +405,7 @@ threat model before using it on systems that matter.
 - Applications that must reach an outside service in order to start cannot be
   rehearsed yet.
 - HTTP checks do not support HTTPS or multi-step logins. Use an API token header.
+- Rollback rehearsal covers PostgreSQL data only. Anything else is listed as not verified.
 - It restores your database into a fresh server, so it cannot rehearse an
   **in-place** PostgreSQL major upgrade. A changed major version gives
   `INCONCLUSIVE`.
@@ -396,6 +423,7 @@ threat model before using it on systems that matter.
 | [Install and remove](docs/INSTALL.md) | [Configuration](docs/CONFIGURATION.md) |
 | [Running in production](docs/PRODUCTION.md) | [Five-minute demo](examples/demo/README.md) |
 | [Use it as a Rust library](docs/LIBRARY.md) | [Changelog](CHANGELOG.md) |
+| [Rehearsing the way back](docs/ROLLBACK.md) | [Using it over MCP](docs/MCP.md) |
 | [Architecture](docs/ARCHITECTURE.md) | [Threat model](docs/THREAT_MODEL.md) |
 | [Writing adapters](docs/ADAPTERS.md) | [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | [Contributing](CONTRIBUTING.md) | [Security policy](SECURITY.md) |
