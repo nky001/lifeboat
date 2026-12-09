@@ -4,6 +4,14 @@ Versions follow [SemVer](https://semver.org/). Before 1.0, a minor version may
 break compatibility. The configuration `version` and the report `schema_version`
 are versioned separately.
 
+## 0.2.1
+
+Dependency security update. Upgrade from 0.2.0.
+
+- `serde_json` is updated past three advisories, one of which could overflow the
+  stack when parsing untrusted JSON, and yanked releases of `serde` and
+  `pin-project-lite` are replaced.
+
 ## 0.2.0
 
 - **Rollback rehearsal** (`--rollback`, `rehearsal.rollback`): after the
