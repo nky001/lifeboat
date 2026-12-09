@@ -24,6 +24,9 @@ strategy = "sequential"        # or "parallel" when memory allows
 startup_timeout_secs = 600
 stability_window_secs = 20
 keep_on_failure = false
+# After the upgrade, start the *current* versions on the upgraded data to see
+# whether you could go back: "off", "check" (report it) or "require" (fail the run).
+rollback = "off"
 
 [resources]
 memory_mb_per_service = 1024

@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use lifeboat_core::policy::Severity;
-use lifeboat_core::report::RunReport;
+use lifeboat_core::report::{RollbackStatus, RunReport};
 use lifeboat_core::verdict::Verdict;
 
 use crate::text::one_line;
@@ -78,6 +78,26 @@ fn write_summary(out: &mut String, report: &RunReport, style: Style) -> std::fmt
                 one_line(&s.candidate)
             )?;
         }
+    }
+
+    if let Some(rollback) = &report.rollback {
+        let (color, label) = match rollback.status {
+            RollbackStatus::Safe => ("1;32", "SAFE"),
+            RollbackStatus::Unsafe => ("1;31", "UNSAFE"),
+            RollbackStatus::Unverified => ("1;33", "UNVERIFIED"),
+            RollbackStatus::NotApplicable => ("1", "NOT APPLICABLE"),
+        };
+        writeln!(
+            out,
+            "\nRollback  {}{}",
+            style.paint(color, label),
+            if rollback.required {
+                "  (required)"
+            } else {
+                ""
+            }
+        )?;
+        writeln!(out, "  {}", shorten(&rollback.summary))?;
     }
 
     let (blocking, other): (Vec<_>, Vec<_>) = report.findings.iter().partition(|f| f.blocking);
@@ -167,5 +187,16 @@ mod tests {
         assert!(!text.contains('\u{1b}'), "{text:?}");
         assert!(text.contains("FAIL"));
         assert!(text.contains("Not verified"));
+    }
+
+    #[test]
+    fn the_rollback_verdict_is_spelled_out() {
+        let text = render_terminal(&hostile_report(), Style::Plain);
+        assert!(text.contains("Rollback  UNSAFE  (required)"), "{text}");
+        let colored = render_terminal(&hostile_report(), Style::Color);
+        assert!(
+            colored.contains("UNSAFE"),
+            "colour is never the only signal"
+        );
     }
 }

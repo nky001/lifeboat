@@ -64,7 +64,8 @@ pub(crate) struct Context<'a> {
 
 fn image_id(planned: &PlannedService, side: Side) -> EngineResult<String> {
     let image = match side {
-        Side::Baseline => &planned.baseline,
+        // A rollback runs the versions that are in production now.
+        Side::Baseline | Side::Rollback => &planned.baseline,
         Side::Candidate => &planned.candidate,
     };
     image
@@ -580,9 +581,11 @@ pub(crate) async fn start(
             let began = Instant::now();
             if let Err(reason) = restore(context, &container, name, &target).await? {
                 let changed = planned.baseline.id != planned.candidate.id;
-                // Rejection by a *different* candidate server is evidence. Any
-                // other restore failure means the rehearsal itself is broken.
-                if side == Side::Candidate && changed {
+                // Rejection by a *different* candidate server is evidence, and so
+                // is an older server refusing the data a newer one produced: that
+                // is exactly what a rollback would meet. Any other restore failure
+                // means the rehearsal itself is broken.
+                if (side == Side::Candidate && changed) || side == Side::Rollback {
                     environment.startup_errors.insert(name.clone(), reason);
                     continue;
                 }

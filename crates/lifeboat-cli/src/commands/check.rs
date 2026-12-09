@@ -58,6 +58,7 @@ pub(super) async fn check(
     ui: &Ui,
     target: &Target,
     yes: bool,
+    run_id: Option<&str>,
 ) -> Result<u8, CliError> {
     let loaded = context::load_config(global.config.as_deref())?;
     let formats = loaded.config.reporting.formats.clone();
@@ -107,7 +108,10 @@ pub(super) async fn check(
         }
     }
 
-    let run = new_run_id()?;
+    let run = match run_id {
+        Some(given) => parse_run(given)?,
+        None => new_run_id()?,
+    };
     ui.note(&format!("run {run}"));
     let stored = serde_json::to_string(&request)
         .map_err(|e| CliError::io("cannot encode the run request", e))?;

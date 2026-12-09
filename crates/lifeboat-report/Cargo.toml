@@ -14,6 +14,7 @@ categories.workspace = true
 
 [dependencies]
 lifeboat-core.workspace = true
+serde.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

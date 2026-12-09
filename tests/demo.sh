@@ -25,7 +25,7 @@ teardown() {
   (cd "$WORK/demo" && setsid --wait "$LIFEBOAT" --state-dir "$WORK/state" cleanup --all) >/dev/null 2>&1
   setsid --wait docker compose -f "$WORK/demo/compose.yaml" down --volumes >/dev/null 2>&1
   setsid --wait docker image rm lifeboat-demo/shelf:1.0 lifeboat-demo/shelf:2.0 \
-    lifeboat-demo/shelf:2.1 >/dev/null 2>&1
+    lifeboat-demo/shelf:2.1 lifeboat-demo/shelf:3.0 >/dev/null 2>&1
   rm -rf "$WORK"
 }
 trap teardown EXIT
@@ -33,7 +33,7 @@ trap 'exit 130' INT TERM HUP
 
 cp -r "$ROOT/examples/demo" "$WORK/demo"
 cd "$WORK/demo" || exit 1
-for version in 1.0 2.0 2.1; do
+for version in 1.0 2.0 2.1 3.0; do
   docker build -q --build-arg "APP_VERSION=$version" -t "lifeboat-demo/shelf:$version" app >/dev/null || exit 1
 done
 docker compose up --detach --wait >/dev/null 2>&1 || { docker compose logs | tail -30; exit 1; }
@@ -41,9 +41,12 @@ docker compose up --detach --wait >/dev/null 2>&1 || { docker compose logs | tai
 visible() { docker compose exec -T app wget -qO- http://127.0.0.1:8000/api/books; }
 expect "production shows every book" '{"count": 1200}' "$(visible)"
 
-rehearse() { # version
-  "$LIFEBOAT" --state-dir "$WORK/state" check --candidate "app=lifeboat-demo/shelf:$1" \
-    --yes >"$WORK/$1.txt" 2>"$WORK/$1.log"
+rehearse() { # label version [lifeboat arguments]
+  label=$1 version=${2:-$1}
+  shift
+  [ $# -gt 0 ] && shift
+  "$LIFEBOAT" --state-dir "$WORK/state" check --candidate "app=lifeboat-demo/shelf:$version" \
+    --yes "$@" >"$WORK/$label.txt" 2>"$WORK/$label.log"
 }
 
 rehearse 2.0
@@ -58,10 +61,37 @@ else
   tail -20 "$WORK/2.0.log"
 fi
 
-rehearse 2.1
+rehearse 2.1 2.1
 code=$?
 expect "the fixed upgrade passes" 0 "$code"
 [ "$code" = 0 ] || { cat "$WORK/2.1.txt"; tail -20 "$WORK/2.1.log"; }
+
+# Going back. 2.1 only adds a column, so 1.0 still works on its data.
+rehearse 2.1-back 2.1 --rollback
+expect "an additive upgrade can be rolled back (exit)" 0 $?
+if grep -q 'Rollback  SAFE' "$WORK/2.1-back.txt"; then
+  printf '  ok    it says the rollback is safe
+'
+else
+  FAILURES=$((FAILURES + 1)); printf '  FAIL  no "Rollback  SAFE"
+'; cat "$WORK/2.1-back.txt"
+fi
+
+# 3.0 moves the data to a layout 1.0 refuses to start on. The upgrade itself
+# works; what it cannot do is be undone.
+rehearse 3.0-back 3.0 --rollback
+expect "reported rollback does not change the verdict (exit)" 0 $?
+if grep -q 'Rollback  UNSAFE' "$WORK/3.0-back.txt"; then
+  printf '  ok    it says the rollback is unsafe
+'
+else
+  FAILURES=$((FAILURES + 1)); printf '  FAIL  no "Rollback  UNSAFE"
+'; cat "$WORK/3.0-back.txt"
+  tail -20 "$WORK/3.0-back.log"
+fi
+
+rehearse 3.0-required 3.0 --rollback=require
+expect "a required rollback that is unsafe fails" 1 $?
 
 expect "production is as it was" '{"count": 1200}' "$(visible)"
 

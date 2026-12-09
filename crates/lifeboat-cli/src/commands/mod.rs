@@ -21,7 +21,12 @@ pub(crate) async fn dispatch(cli: Cli, ui: &Ui) -> Result<u8, CliError> {
         Command::ConfigTools(ConfigCommand::Validate) => setup::validate_config(global, ui),
         Command::Inspect(target) => discovery::inspect(global, ui, &target).await,
         Command::Plan(target) => discovery::plan(global, ui, &target).await,
-        Command::Check { target, yes } => check::check(global, ui, &target, yes).await,
+        Command::Check {
+            target,
+            yes,
+            run_id,
+        } => check::check(global, ui, &target, yes, run_id.as_deref()).await,
+        Command::Mcp => crate::mcp::serve(global).await,
         Command::Report {
             run,
             format,

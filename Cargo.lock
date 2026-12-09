@@ -813,7 +813,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "clap",
@@ -838,7 +838,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-adapters"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "lifeboat-core",
  "serde",
@@ -848,7 +848,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-config"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "lifeboat-core",
  "serde",
@@ -859,7 +859,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-core"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "bytes",
@@ -872,7 +872,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-discovery"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "lifeboat-core",
  "serde",
@@ -883,7 +883,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-docker"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "bollard",
@@ -898,7 +898,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-engine"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "blake3",
@@ -924,7 +924,7 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-journal"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "lifeboat-core",
@@ -936,15 +936,16 @@ dependencies = [
 
 [[package]]
 name = "lifeboat-report"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "lifeboat-core",
+ "serde",
  "serde_json",
 ]
 
 [[package]]
 name = "lifeboat-verify"
-version = "0.1.1"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "bytes",

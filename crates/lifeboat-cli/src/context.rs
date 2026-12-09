@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use lifeboat_adapters::Registry;
-use lifeboat_config::{Config, FILE_NAME};
+use lifeboat_config::{Config, FILE_NAME, RollbackMode};
 use lifeboat_core::deployment::Deployment;
 use lifeboat_core::ids::InstallId;
 use lifeboat_core::runtime::ContainerRuntime;
@@ -69,6 +69,9 @@ pub(crate) struct Request {
     pub(crate) compose: Vec<PathBuf>,
     pub(crate) project: Option<String>,
     pub(crate) candidates: Vec<(String, String)>,
+    /// Overrides `rehearsal.rollback`. Absent in runs started by older versions.
+    #[serde(default)]
+    pub(crate) rollback: Option<RollbackMode>,
 }
 
 impl Request {
@@ -96,6 +99,7 @@ impl Request {
                 .clone()
                 .or_else(|| loaded.config.deployment.project.clone()),
             candidates: target.candidate.clone(),
+            rollback: target.rollback.map(Into::into),
         })
     }
 
@@ -105,6 +109,9 @@ impl Request {
                 .candidate
                 .images
                 .insert(service.clone(), image.clone());
+        }
+        if let Some(mode) = self.rollback {
+            config.rehearsal.rollback = mode;
         }
     }
 

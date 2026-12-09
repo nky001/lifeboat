@@ -240,6 +240,7 @@ pub(super) fn plan_json(plan: &Plan) -> serde_json::Value {
         "http_checks": plan.verification.http.iter().map(|c| &c.id).collect::<Vec<_>>(),
         "sql_checks": plan.verification.sql.iter().map(|c| &c.id).collect::<Vec<_>>(),
         "documented_requirements": plan.advisories,
+        "rollback": plan.config.rehearsal.rollback,
     })
 }
 

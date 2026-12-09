@@ -129,3 +129,40 @@ fn plain_output_has_no_escape_sequences() {
     assert_eq!(code(&output), 0);
     assert!(!output.stdout.contains(&0x1b));
 }
+
+/// The MCP server speaks only the protocol on stdout, and a refused call runs
+/// nothing.
+#[test]
+fn the_mcp_server_speaks_only_json_rpc_on_stdout() {
+    use std::io::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_lifeboat"))
+        .current_dir(dir.path())
+        .args(["--state-dir", "state", "mcp"])
+        .env("DOCKER_HOST", "tcp://127.0.0.1:1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .expect("the binary runs");
+    let mut stdin = child.stdin.take().expect("stdin");
+    for line in [
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#,
+        r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+        r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"lifeboat_check","arguments":{"candidates":{"app":"x:1"}}}}"#,
+    ] {
+        writeln!(stdin, "{line}").unwrap();
+    }
+    drop(stdin); // End of input ends the server.
+    let output = child.wait_with_output().expect("the server ends");
+    assert_eq!(code(&output), 0);
+    let lines: Vec<serde_json::Value> = text(&output.stdout)
+        .lines()
+        .map(|l| serde_json::from_str(l).expect("every stdout line is JSON"))
+        .collect();
+    assert_eq!(lines.len(), 3, "the notification gets no reply");
+    assert_eq!(lines[0]["result"]["serverInfo"]["name"], "lifeboat");
+    assert!(lines[1]["result"]["tools"].as_array().unwrap().len() >= 9);
+    assert_eq!(lines[2]["result"]["isError"], true);
+}

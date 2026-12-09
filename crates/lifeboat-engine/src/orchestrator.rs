@@ -8,21 +8,21 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use lifeboat_config::Strategy;
+use lifeboat_config::{RollbackMode, Strategy};
 use lifeboat_core::deployment::ServiceRole;
 use lifeboat_core::evidence::{Category, Observation, Side};
 use lifeboat_core::ids::RunId;
 use lifeboat_core::lifecycle::RunState;
 use lifeboat_core::ownership::is_owned_by;
 use lifeboat_core::report::{
-    ConsistencyReport, EnvironmentInfo, REPORT_SCHEMA_VERSION, RunReport, ServiceVersions,
-    TimelineEntry,
+    ConsistencyReport, EnvironmentInfo, REPORT_SCHEMA_VERSION, RollbackReport, RollbackStatus,
+    RunReport, ServiceVersions, TimelineEntry,
 };
 use lifeboat_core::runtime::ContainerRuntime;
 use lifeboat_core::verdict::{Coverage, Finding, FindingKind, Verdict, classify};
 use lifeboat_journal::Journal;
 use lifeboat_verify::database::PostgresTarget;
-use lifeboat_verify::differential::{Policy, Thresholds, compare};
+use lifeboat_verify::differential::{Policy, Thresholds, assess_rollback, compare};
 use tokio_util::sync::CancellationToken;
 
 use crate::isolation;
@@ -30,6 +30,7 @@ use crate::plan::{Plan, resolve_images};
 use crate::production::{self, Stopped};
 use crate::provision::{CleanupReport, Provisioner, cleanup_run};
 use crate::rehearsal::{self, Context, ToolImages};
+use crate::rollback::{self, NotTested};
 use crate::snapshot::{self, Snapshot};
 use crate::{EngineError, EngineResult, collect};
 
@@ -65,6 +66,15 @@ pub struct Outcome {
     pub retained: bool,
 }
 
+/// What the rollback rehearsal produced.
+#[derive(Debug)]
+enum RollbackOutcome {
+    /// It could not be carried out, or there was nothing to test.
+    NotTested(NotTested),
+    /// The previous versions ran on the upgraded data.
+    Observed(Observation),
+}
+
 /// Evidence gathered so far. Kept outside the pipeline future so that it
 /// survives cancellation.
 #[derive(Debug, Default)]
@@ -73,6 +83,7 @@ struct Gathered {
     isolation: Vec<String>,
     baseline: Option<Observation>,
     candidate: Option<Observation>,
+    rollback: Option<RollbackOutcome>,
 }
 
 /// Executes runs.
@@ -385,7 +396,97 @@ impl Engine {
         let observation = collect::observe(context, &candidate, &step).await?;
         isolation::ensure_undisturbed(provisioner, &candidate.network).await?;
         store().candidate = Some(observation);
+
+        if plan.config.rehearsal.rollback.is_enabled() {
+            let outcome = self
+                .rehearse_rollback(context, &candidate, parallel, &run_dir)
+                .await?;
+            store().rollback = Some(outcome);
+        }
         Ok(())
+    }
+
+    /// Starts the previous versions on the data the upgrade produced.
+    ///
+    /// Anything that stops the rollback from being tested is recorded as such
+    /// rather than failing the run, so that a good upgrade result is never lost
+    /// to a problem in this optional stage. Isolation problems are the exception:
+    /// they block, as they do everywhere.
+    async fn rehearse_rollback(
+        &self,
+        context: Context<'_>,
+        candidate: &rehearsal::Environment,
+        parallel: bool,
+        run_dir: &std::path::Path,
+    ) -> EngineResult<RollbackOutcome> {
+        let plan = context.plan;
+        let provisioner = context.provisioner;
+        let step = |message: &str| self.progress.step(message);
+
+        if let Err(skipped) = rollback::applicable(plan) {
+            return Ok(RollbackOutcome::NotTested(skipped));
+        }
+        self.enter(
+            provisioner.run,
+            RunState::RollbackStarting,
+            "exporting the upgraded data and starting the previous versions",
+        )?;
+        let exported = match rollback::export_upgraded_databases(
+            self.runtime.as_ref(),
+            plan,
+            context.snapshot,
+            candidate,
+            run_dir,
+            &step,
+        )
+        .await
+        {
+            Ok(Ok(databases)) => databases,
+            Ok(Err(skipped)) => return Ok(RollbackOutcome::NotTested(skipped)),
+            Err(EngineError::Cancelled) => return Err(EngineError::Cancelled),
+            Err(error) => {
+                return Ok(RollbackOutcome::NotTested(NotTested {
+                    status: RollbackStatus::Unverified,
+                    reason: format!("The upgraded data could not be exported: {error}"),
+                }));
+            }
+        };
+
+        // Memory is the scarce resource: the upgraded environment has served its
+        // purpose once its data is out.
+        if !self.keeps_environments(plan) {
+            rehearsal::teardown(provisioner, Side::Candidate).await?;
+            if parallel {
+                rehearsal::teardown(provisioner, Side::Baseline).await?;
+            }
+        }
+
+        let upgraded = rollback::upgraded(context.snapshot, exported);
+        let context = Context {
+            snapshot: &upgraded,
+            ..context
+        };
+        // Creating the network verifies isolation first; a failure blocks the run.
+        let mut previous = rehearsal::prepare(context, Side::Rollback).await?;
+        let observed: EngineResult<Observation> = async {
+            rehearsal::start(context, &mut previous, &step).await?;
+            self.enter(
+                provisioner.run,
+                RunState::RollbackVerifying,
+                "collecting evidence from the previous versions",
+            )?;
+            collect::observe(context, &previous, &step).await
+        }
+        .await;
+        isolation::ensure_undisturbed(provisioner, &previous.network).await?;
+        match observed {
+            Ok(observation) => Ok(RollbackOutcome::Observed(observation)),
+            Err(EngineError::Cancelled) => Err(EngineError::Cancelled),
+            Err(error) => Ok(RollbackOutcome::NotTested(NotTested {
+                status: RollbackStatus::Unverified,
+                reason: format!("The previous versions could not be started: {error}"),
+            })),
+        }
     }
 
     /// With `keep_on_failure` the verdict is unknown until the end, so nothing is
@@ -402,10 +503,10 @@ impl Engine {
         gathered: Gathered,
         result: EngineResult<()>,
     ) -> EngineResult<Outcome> {
-        let (verdict, terminal, summary, findings, coverage) = match &result {
+        let (verdict, terminal, summary, findings, coverage, rollback) = match &result {
             Ok(()) => {
                 self.enter(&run, RunState::Comparing, "comparing evidence")?;
-                let (findings, coverage) = analyse(&plan, &gathered);
+                let (findings, coverage, rollback) = analyse(&plan, &gathered);
                 let verdict = if gathered.baseline.is_some() && gathered.candidate.is_some() {
                     classify(&findings, &coverage)
                 } else {
@@ -413,7 +514,14 @@ impl Engine {
                 };
                 let summary = summarize(verdict, &findings, &coverage);
                 self.enter(&run, RunState::Reporting, verdict.as_str())?;
-                (verdict, RunState::Completed, summary, findings, coverage)
+                (
+                    verdict,
+                    RunState::Completed,
+                    summary,
+                    findings,
+                    coverage,
+                    rollback,
+                )
             }
             Err(error) => {
                 let (verdict, terminal) = match error {
@@ -431,6 +539,7 @@ impl Engine {
                     summary,
                     plan.advisories.clone(),
                     Coverage::default(),
+                    None,
                 )
             }
         };
@@ -516,6 +625,7 @@ impl Engine {
             findings,
             baseline: gathered.baseline,
             candidate: gathered.candidate,
+            rollback,
             production_access,
             timeline: self
                 .journal
@@ -649,7 +759,70 @@ fn database_upgrade_findings(plan: &Plan) -> Vec<Finding> {
         .collect()
 }
 
-fn analyse(plan: &Plan, gathered: &Gathered) -> (Vec<Finding>, Coverage) {
+/// Turns the rollback evidence into a report section and findings.
+///
+/// With `rollback = "require"` an unsafe rollback fails the run, and one that
+/// could not be tested stops it from passing. Otherwise the result is reported
+/// without changing the verdict.
+fn rollback_report(
+    plan: &Plan,
+    gathered: &Gathered,
+    findings: &mut Vec<Finding>,
+    coverage: &mut Coverage,
+) -> Option<RollbackReport> {
+    let mode = plan.config.rehearsal.rollback;
+    if !mode.is_enabled() {
+        return None;
+    }
+    let required = mode == RollbackMode::Require;
+    let report = match gathered.rollback.as_ref()? {
+        RollbackOutcome::NotTested(skipped) => {
+            if required && skipped.status == RollbackStatus::Unverified {
+                findings.push(Finding {
+                    kind: FindingKind::Unverifiable,
+                    category: Category::Infrastructure,
+                    blocking: true,
+                    title: "Rollback: could not be verified".into(),
+                    evidence: plan.redactor.redact(&skipped.reason),
+                    remediation: Some(
+                        "Rollback is required (rehearsal.rollback = \"require\"), so a rollback \
+                         that cannot be tested stops the run from passing. Fix the cause above, \
+                         or use rollback = \"check\" to report it without failing."
+                            .into(),
+                    ),
+                });
+            }
+            RollbackReport {
+                status: skipped.status,
+                summary: plan.redactor.redact(&skipped.reason),
+                required,
+                observation: None,
+            }
+        }
+        RollbackOutcome::Observed(observation) => {
+            let baseline = gathered.baseline.as_ref()?;
+            let mut assessment = assess_rollback(baseline, observation, required);
+            for finding in &mut assessment.findings {
+                finding.evidence = plan.redactor.redact(&finding.evidence);
+            }
+            findings.append(&mut assessment.findings);
+            coverage.not_verified.push(
+                "Rollback: the previous versions started on the original copies of file \
+                 volumes, not on files the upgrade changed."
+                    .into(),
+            );
+            RollbackReport {
+                status: assessment.status,
+                summary: plan.redactor.redact(&assessment.summary),
+                required,
+                observation: Some(observation.clone()),
+            }
+        }
+    };
+    Some(report)
+}
+
+fn analyse(plan: &Plan, gathered: &Gathered) -> (Vec<Finding>, Coverage, Option<RollbackReport>) {
     let thresholds = &plan.config.performance;
     let (mut findings, mut coverage) = match (&gathered.baseline, &gathered.candidate) {
         (Some(baseline), Some(candidate)) => compare(
@@ -675,6 +848,7 @@ fn analyse(plan: &Plan, gathered: &Gathered) -> (Vec<Finding>, Coverage) {
         .not_verified
         .extend(uncompared_databases(plan, gathered));
     findings.extend(plan.advisories.iter().cloned());
+    let rollback = rollback_report(plan, gathered, &mut findings, &mut coverage);
     findings.sort_by_key(|f| (!f.blocking, f.kind));
     if !plan.config.rehearsal.exclude_services.is_empty() {
         coverage.not_verified.push(format!(
@@ -688,7 +862,7 @@ fn analyse(plan: &Plan, gathered: &Gathered) -> (Vec<Finding>, Coverage) {
                 .join(", ")
         ));
     }
-    (findings, coverage)
+    (findings, coverage, rollback)
 }
 
 /// Every database is copied and restored, but only each service's main database

@@ -9,6 +9,7 @@ use lifeboat_core::checks::{DatabasePolicy, FilePolicy};
 use lifeboat_core::evidence::{
     Category, CheckResult, CheckStatus, CompareRule, FileManifest, Measurement, Observation,
 };
+use lifeboat_core::report::RollbackStatus;
 use lifeboat_core::verdict::{Coverage, Finding, FindingKind};
 
 /// Ratios above which a measurement is worth mentioning.
@@ -58,7 +59,7 @@ pub fn compare(
     policy: &Policy,
 ) -> (Vec<Finding>, Coverage) {
     let mut findings = Vec::new();
-    checks(baseline, candidate, &mut findings);
+    checks(baseline, candidate, "candidate", &mut findings);
     databases(baseline, candidate, &policy.database, &mut findings);
     files(baseline, candidate, &policy.files, &mut findings);
     performance(baseline, candidate, policy.thresholds, &mut findings);
@@ -71,6 +72,109 @@ pub fn compare(
     });
     let coverage = coverage(baseline, candidate, policy);
     (findings, coverage)
+}
+
+/// What rehearsing a rollback found.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RollbackAssessment {
+    /// Conclusion.
+    pub status: RollbackStatus,
+    /// One-paragraph explanation.
+    pub summary: String,
+    /// What went wrong or could not be checked, ready for the report. Empty when
+    /// the rollback is safe.
+    pub findings: Vec<Finding>,
+}
+
+/// Judges a rollback: the previous versions running on the data the upgrade
+/// produced (`rolled_back`), against the same versions on the original data
+/// (`baseline`).
+///
+/// Only what a rollback must preserve is compared: that every service runs, and
+/// that each check which passed before still passes. Schema and row counts are
+/// not compared with the baseline, because they are exactly what the upgrade
+/// changed. With `required`, a failure blocks the run; otherwise it is reported
+/// without changing the verdict.
+pub fn assess_rollback(
+    baseline: &Observation,
+    rolled_back: &Observation,
+    required: bool,
+) -> RollbackAssessment {
+    let mut found = Vec::new();
+    checks(baseline, rolled_back, "rollback", &mut found);
+    // A check that failed before the upgrade is reported by the main comparison,
+    // and improvements are not a rollback concern.
+    found.retain(|f| {
+        matches!(
+            f.kind,
+            FindingKind::Regression | FindingKind::IntegrityViolation | FindingKind::Unverifiable
+        )
+    });
+    let broken = found.iter().any(|f| {
+        matches!(
+            f.kind,
+            FindingKind::Regression | FindingKind::IntegrityViolation
+        )
+    });
+    let unclear = found.iter().any(|f| f.kind == FindingKind::Unverifiable);
+    let passed = rolled_back
+        .checks
+        .iter()
+        .filter(|c| c.mandatory && c.status == CheckStatus::Passed)
+        .count();
+    let first = found.first().map(|f| f.title.clone()).unwrap_or_default();
+
+    for f in &mut found {
+        f.title = format!("Rollback: {}", f.title);
+        f.blocking = f.blocking && required;
+        if matches!(
+            f.kind,
+            FindingKind::Regression | FindingKind::IntegrityViolation
+        ) {
+            f.remediation = Some(
+                "The previous version does not work on the upgraded data, so going back would \
+                 need a restore of the data from before the upgrade. Take a backup or restore \
+                 point before upgrading, or make the migration backward compatible (add first, \
+                 remove in a later release)."
+                    .into(),
+            );
+        }
+    }
+
+    let (status, summary) = if broken {
+        (
+            RollbackStatus::Unsafe,
+            format!(
+                "The previous versions did not work on the upgraded data ({first}). Going back \
+                 would need a restore of the data from before the upgrade."
+            ),
+        )
+    } else if unclear || passed == 0 {
+        (
+            RollbackStatus::Unverified,
+            if passed == 0 {
+                "The rollback produced no passing mandatory check, so nothing can be said about \
+                 it."
+                .to_owned()
+            } else {
+                format!("The rollback could not be fully checked ({first}).")
+            },
+        )
+    } else {
+        (
+            RollbackStatus::Safe,
+            format!(
+                "The previous versions started on the upgraded data and passed the {passed} \
+                 mandatory checks they passed before. This covers the database and what the \
+                 checks exercise; files changed by the upgrade were not carried back."
+            ),
+        )
+    };
+    RollbackAssessment {
+        status,
+        summary,
+        findings: found,
+    }
 }
 
 fn finding(
@@ -90,7 +194,9 @@ fn finding(
     }
 }
 
-fn checks(baseline: &Observation, candidate: &Observation, out: &mut Vec<Finding>) {
+/// `subject` names the environment compared with the baseline: `candidate`, or
+/// `rollback` when the previous versions run on the upgraded data.
+fn checks(baseline: &Observation, candidate: &Observation, subject: &str, out: &mut Vec<Finding>) {
     use CheckStatus::{Failed, Passed, Unavailable};
     for after in &candidate.checks {
         let before = baseline.check(&after.id);
@@ -100,7 +206,7 @@ fn checks(baseline: &Observation, candidate: &Observation, out: &mut Vec<Finding
                 after.category,
                 after.mandatory,
                 format!("{} — passed before, fails after", after.title),
-                format!("candidate: {}", after.detail),
+                format!("{subject}: {}", after.detail),
             )),
             (Some(Failed), Failed) => out.push(finding(
                 FindingKind::PreExisting,
@@ -108,7 +214,7 @@ fn checks(baseline: &Observation, candidate: &Observation, out: &mut Vec<Finding
                 after.mandatory,
                 format!("{} — fails on the current version too", after.title),
                 format!(
-                    "baseline: {}; candidate: {}",
+                    "baseline: {}; {subject}: {}",
                     before.map_or("", |c| c.detail.as_str()),
                     after.detail
                 ),
@@ -118,7 +224,7 @@ fn checks(baseline: &Observation, candidate: &Observation, out: &mut Vec<Finding
                 after.category,
                 after.mandatory,
                 format!("{} — fails, with no baseline to compare", after.title),
-                format!("candidate: {}", after.detail),
+                format!("{subject}: {}", after.detail),
             )),
             (_, Unavailable) => out.push(finding(
                 FindingKind::Unverifiable,
@@ -155,7 +261,7 @@ fn checks(baseline: &Observation, candidate: &Observation, out: &mut Vec<Finding
             (None | Some(Unavailable), Passed) | (Some(Passed), Passed) => {}
         }
         if let Some(before) = before {
-            measurements(before, after, out);
+            measurements(before, after, subject, out);
         }
     }
     for before in &baseline.checks {
@@ -164,7 +270,7 @@ fn checks(baseline: &Observation, candidate: &Observation, out: &mut Vec<Finding
                 FindingKind::Unverifiable,
                 before.category,
                 before.mandatory,
-                format!("{} — not evaluated on the candidate", before.title),
+                format!("{} — not evaluated on the {subject}", before.title),
                 "the check ran on the baseline only",
             ));
         }
@@ -177,7 +283,7 @@ fn establishes_baseline(check: &CheckResult) -> bool {
     check.category == Category::Infrastructure || check.id.ends_with(":readable")
 }
 
-fn measurements(before: &CheckResult, after: &CheckResult, out: &mut Vec<Finding>) {
+fn measurements(before: &CheckResult, after: &CheckResult, subject: &str, out: &mut Vec<Finding>) {
     for current in &after.measurements {
         let previous: Option<&Measurement> =
             before.measurements.iter().find(|m| m.name == current.name);
@@ -219,7 +325,7 @@ fn measurements(before: &CheckResult, after: &CheckResult, out: &mut Vec<Finding
                     after.category,
                     after.mandatory,
                     title,
-                    format!("baseline {old}, candidate {new} (rule: {:?})", current.rule),
+                    format!("baseline {old}, {subject} {new} (rule: {:?})", current.rule),
                 ));
             }
             None => out.push(finding(

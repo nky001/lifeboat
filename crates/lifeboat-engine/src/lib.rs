@@ -12,6 +12,7 @@
 //! | `snapshot` | Capturing the production baseline |
 //! | `isolation` | Building and *verifying* rehearsal networks |
 //! | `rehearsal` | Starting one environment |
+//! | `rollback` | Rehearsing a return to the previous versions |
 //! | `collect` | Gathering evidence from it |
 //! | [`orchestrator`] | Durable, cancellable execution of a run |
 //!
@@ -26,6 +27,7 @@ pub mod plan;
 mod production;
 pub mod provision;
 mod rehearsal;
+mod rollback;
 mod snapshot;
 
 pub use orchestrator::{Engine, Progress, SilentProgress};

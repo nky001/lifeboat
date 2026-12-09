@@ -34,6 +34,7 @@ version = 1                      # required
 | `startup_timeout_secs` | `600` | 10–86400. Restore time is not counted |
 | `stability_window_secs` | `20` | Time services must stay up afterwards |
 | `keep_on_failure` | `false` | Keep resources **and the production data snapshot** unless the verdict is PASS |
+| `rollback` | `"off"` | `"check"` also rehearses going back and reports it; `"require"` makes an unsafe or unverified rollback fail the verdict. See [ROLLBACK.md](ROLLBACK.md) |
 
 There is no setting that grants a rehearsal network access.
 

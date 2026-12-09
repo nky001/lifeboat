@@ -66,6 +66,38 @@ pub(crate) struct Target {
     /// Image to rehearse, as SERVICE=IMAGE; repeatable
     #[arg(long, value_name = "SERVICE=IMAGE", value_parser = parse_candidate)]
     pub(crate) candidate: Vec<(String, String)>,
+    /// Also rehearse going back: start the current versions on the upgraded
+    /// data. Without a value, the result is reported; `require` fails the run
+    /// when going back is not safe
+    #[arg(
+        long,
+        value_enum,
+        value_name = "MODE",
+        num_args = 0..=1,
+        default_missing_value = "check"
+    )]
+    pub(crate) rollback: Option<RollbackArg>,
+}
+
+/// How `--rollback` treats the result.
+#[derive(Debug, Clone, Copy, ValueEnum)]
+pub(crate) enum RollbackArg {
+    /// Do not rehearse a rollback.
+    Off,
+    /// Report whether going back is safe.
+    Check,
+    /// Fail the run when going back is not safe.
+    Require,
+}
+
+impl From<RollbackArg> for lifeboat_config::RollbackMode {
+    fn from(arg: RollbackArg) -> Self {
+        match arg {
+            RollbackArg::Off => Self::Off,
+            RollbackArg::Check => Self::Check,
+            RollbackArg::Require => Self::Require,
+        }
+    }
 }
 
 fn parse_candidate(value: &str) -> Result<(String, String), String> {
@@ -98,6 +130,9 @@ pub(crate) enum Command {
         /// Do not ask for confirmation (required when not interactive)
         #[arg(long, short)]
         yes: bool,
+        /// Use this run ID (set by `lifeboat mcp` so it can report it before the run ends)
+        #[arg(long, hide = true)]
+        run_id: Option<String>,
     },
     /// Manage runs
     #[command(subcommand)]
@@ -128,6 +163,8 @@ pub(crate) enum Command {
     /// Configuration tools
     #[command(subcommand, name = "config")]
     ConfigTools(ConfigCommand),
+    /// Serve Lifeboat to AI agents over the Model Context Protocol (stdio)
+    Mcp,
     /// Print a shell completion script
     Completions {
         /// Shell
@@ -166,7 +203,10 @@ pub(crate) enum ConfigCommand {
 #[derive(Debug, Clone, Copy, ValueEnum, PartialEq, Eq)]
 pub(crate) enum Format {
     Terminal,
+    /// The complete report, with all evidence
     Json,
+    /// A short decision-ready JSON: verdict, reasons, gaps and next actions
+    Summary,
     Html,
     Junit,
 }
@@ -179,6 +219,32 @@ mod tests {
     #[test]
     fn grammar_is_consistent() {
         Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn rollback_may_be_given_with_or_without_a_mode() {
+        let parse = |args: &[&str]| {
+            let mut full = vec!["lifeboat", "plan"];
+            full.extend_from_slice(args);
+            Cli::try_parse_from(full).map(|cli| match cli.command {
+                Command::Plan(target) => target.rollback,
+                _ => unreachable!(),
+            })
+        };
+        assert!(matches!(parse(&[]), Ok(None)));
+        assert!(matches!(
+            parse(&["--rollback"]),
+            Ok(Some(RollbackArg::Check))
+        ));
+        assert!(matches!(
+            parse(&["--rollback", "--candidate", "a=b:2"]),
+            Ok(Some(RollbackArg::Check))
+        ));
+        assert!(matches!(
+            parse(&["--rollback=require"]),
+            Ok(Some(RollbackArg::Require))
+        ));
+        assert!(parse(&["--rollback=sometimes"]).is_err());
     }
 
     #[test]

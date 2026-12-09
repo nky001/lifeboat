@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use std::fmt::{Result, Write};
 
 use lifeboat_core::evidence::{CheckResult, CheckStatus, Observation};
-use lifeboat_core::report::RunReport;
+use lifeboat_core::report::{RollbackStatus, RunReport};
 use lifeboat_core::verdict::{Finding, Verdict};
 
 use crate::text::escape;
@@ -83,6 +83,7 @@ fn write_document(w: &mut String, r: &RunReport) -> Result {
     )?;
 
     versions(w, r)?;
+    rollback(w, r)?;
     findings(w, r)?;
     coverage(w, r)?;
     environment(w, r)?;
@@ -138,6 +139,25 @@ fn versions(w: &mut String, r: &RunReport) -> Result {
         )?;
     }
     table_end(w)
+}
+
+fn rollback(w: &mut String, r: &RunReport) -> Result {
+    let Some(rollback) = &r.rollback else {
+        return Ok(());
+    };
+    let (class, label) = match rollback.status {
+        RollbackStatus::Safe => ("passed", "SAFE"),
+        RollbackStatus::Unsafe => ("failed", "UNSAFE"),
+        RollbackStatus::Unverified => ("unavailable", "UNVERIFIED"),
+        RollbackStatus::NotApplicable => ("muted", "NOT APPLICABLE"),
+    };
+    let required = if rollback.required { " (required)" } else { "" };
+    write!(
+        w,
+        "<h2>Rollback</h2>\n<p>Could the current versions be put back after this upgrade? \
+         <strong class=\"{class}\">{label}</strong>{required}</p>\n<p>{}</p>\n",
+        escape(&rollback.summary),
+    )
 }
 
 fn finding(w: &mut String, f: &Finding) -> Result {

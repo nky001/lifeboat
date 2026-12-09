@@ -15,6 +15,9 @@ pub enum Side {
     Baseline,
     /// Proposed versions against the same captured state.
     Candidate,
+    /// Current versions again, on the data the proposed versions produced: what
+    /// a rollback would find.
+    Rollback,
 }
 
 impl Side {
@@ -23,6 +26,7 @@ impl Side {
         match self {
             Self::Baseline => "baseline",
             Self::Candidate => "candidate",
+            Self::Rollback => "rollback",
         }
     }
 }

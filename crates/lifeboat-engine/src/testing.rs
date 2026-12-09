@@ -108,6 +108,11 @@ pub(crate) struct FakeRuntime {
     pub(crate) leaky_network: bool,
     /// Documents the application reports in each environment.
     pub(crate) documents: (u64, u64),
+    /// Documents it reports when the previous versions run on the upgraded data.
+    /// Unset: the same as before the upgrade.
+    pub(crate) rollback_documents: Option<u64>,
+    /// Exporting the upgraded database fails.
+    pub(crate) fail_rollback_export: bool,
     /// Everything on this side stops after start-up, as when the engine
     /// restarts or someone else stops the containers.
     pub(crate) disrupted_side: Option<&'static str>,
@@ -135,6 +140,8 @@ impl Default for FakeRuntime {
             fail_creates: false,
             leaky_network: false,
             documents: (100, 100),
+            rollback_documents: None,
+            fail_rollback_export: false,
             disrupted_side: None,
             data_root: "/var/lib/docker".into(),
             databases: r#"["app"]"#,
@@ -393,6 +400,13 @@ impl ContainerRuntime for FakeRuntime {
             self.state().sessions.push(name);
             std::future::pending::<()>().await;
         }
+        if self.fail_rollback_export && program == Some("pg_dump") && id.contains("-candidate-") {
+            return Ok(ExecOutput {
+                exit_code: 1,
+                stderr: b"pg_dump: error: out of shared memory".to_vec(),
+                ..ExecOutput::default()
+            });
+        }
         if let Some(sql) = request
             .command
             .iter()
@@ -434,6 +448,8 @@ impl ContainerRuntime for FakeRuntime {
                 }
                 let count = if id.contains("-candidate-") {
                     self.documents.1
+                } else if id.contains("-rollback-") {
+                    self.rollback_documents.unwrap_or(self.documents.0)
                 } else {
                     self.documents.0
                 };

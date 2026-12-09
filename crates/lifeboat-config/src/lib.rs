@@ -13,7 +13,7 @@ pub use load::{load, parse};
 pub use schema::{
     AdapterConfig, CandidateConfig, Config, Consistency, DeploymentConfig, ImagesConfig,
     PerformanceConfig, RehearsalConfig, ReportFormat, ReportingConfig, ResourceConfig,
-    ServiceOverride, SnapshotConfig, Strategy,
+    RollbackMode, ServiceOverride, SnapshotConfig, Strategy,
 };
 pub use template::TEMPLATE;
 

@@ -4,6 +4,16 @@ Versions follow [SemVer](https://semver.org/). Before 1.0, a minor version may
 break compatibility. The configuration `version` and the report `schema_version`
 are versioned separately.
 
+## 0.2.0
+
+- **Rollback rehearsal** (`--rollback`, `rehearsal.rollback`): after the
+  candidate is observed, its upgraded data is exported and the *old* images are
+  started on it, so you learn whether going back is safe before you upgrade.
+  See `docs/ROLLBACK.md`. Report schema 1.1 adds a `rollback` section.
+- **`lifeboat mcp`**: a Model Context Protocol server so AI agents can plan,
+  rehearse and read results with safe, validated tools. See `docs/MCP.md`.
+- **`report --format summary`**: a compact digest for agents and scripts.
+
 ## 0.1.1
 
 Security fixes. Upgrade from 0.1.0.

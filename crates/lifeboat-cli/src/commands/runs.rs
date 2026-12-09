@@ -216,6 +216,8 @@ pub(super) fn report(
         }
         Format::Json => serde_json::to_string_pretty(&report)
             .map_err(|e| CliError::io("cannot encode JSON", e))?,
+        Format::Summary => serde_json::to_string_pretty(&lifeboat_report::digest(&report))
+            .map_err(|e| CliError::io("cannot encode JSON", e))?,
         Format::Html => render_html(&report),
         Format::Junit => render_junit(&report),
     };

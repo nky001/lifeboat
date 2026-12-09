@@ -306,6 +306,104 @@ fn coverage_states_what_was_not_checked() {
     );
 }
 
+mod rollback {
+    use super::*;
+
+    fn healthy() -> Observation {
+        only(vec![
+            check("infra:web:running", CheckStatus::Passed),
+            counted("http:documents", 100),
+        ])
+    }
+
+    #[test]
+    fn previous_versions_that_still_work_are_a_safe_rollback() {
+        let assessment = assess_rollback(&healthy(), &healthy(), true);
+        assert_eq!(assessment.status, RollbackStatus::Safe);
+        assert!(assessment.findings.is_empty());
+        assert!(assessment.summary.contains("2 mandatory checks"));
+    }
+
+    #[test]
+    fn a_service_that_cannot_run_on_the_upgraded_data_makes_it_unsafe() {
+        let rolled_back = only(vec![
+            check("infra:web:running", CheckStatus::Failed),
+            counted("http:documents", 100),
+        ]);
+        let assessment = assess_rollback(&healthy(), &rolled_back, true);
+        assert_eq!(assessment.status, RollbackStatus::Unsafe);
+        let finding = &assessment.findings[0];
+        assert!(finding.title.starts_with("Rollback: "));
+        assert!(finding.blocking, "required rollbacks block");
+        assert!(finding.remediation.is_some());
+    }
+
+    #[test]
+    fn without_the_requirement_an_unsafe_rollback_never_blocks() {
+        let rolled_back = only(vec![check("infra:web:running", CheckStatus::Failed)]);
+        let assessment = assess_rollback(&healthy(), &rolled_back, false);
+        assert_eq!(assessment.status, RollbackStatus::Unsafe);
+        assert!(assessment.findings.iter().all(|f| !f.blocking));
+        let coverage =
+            Coverage::from_statuses([(Category::Infrastructure, CheckStatus::Passed, true)]);
+        assert_eq!(classify(&assessment.findings, &coverage), Verdict::Pass);
+    }
+
+    #[test]
+    fn rows_lost_by_the_rollback_are_unsafe() {
+        let rolled_back = only(vec![
+            check("infra:web:running", CheckStatus::Passed),
+            counted("http:documents", 40),
+        ]);
+        let assessment = assess_rollback(&healthy(), &rolled_back, false);
+        assert_eq!(assessment.status, RollbackStatus::Unsafe);
+        assert!(assessment.findings[0].evidence.contains("rollback 40"));
+    }
+
+    #[test]
+    fn more_rows_than_before_are_fine_because_the_upgrade_may_have_added_them() {
+        let rolled_back = only(vec![
+            check("infra:web:running", CheckStatus::Passed),
+            counted("http:documents", 130),
+        ]);
+        assert_eq!(
+            assess_rollback(&healthy(), &rolled_back, true).status,
+            RollbackStatus::Safe
+        );
+    }
+
+    #[test]
+    fn failures_the_baseline_had_too_are_not_blamed_on_the_rollback() {
+        let baseline = only(vec![
+            check("infra:web:running", CheckStatus::Passed),
+            check("http:legacy", CheckStatus::Failed),
+        ]);
+        let rolled_back = only(vec![
+            check("infra:web:running", CheckStatus::Passed),
+            check("http:legacy", CheckStatus::Failed),
+        ]);
+        let assessment = assess_rollback(&baseline, &rolled_back, true);
+        assert_eq!(assessment.status, RollbackStatus::Safe);
+    }
+
+    #[test]
+    fn a_check_that_could_not_run_is_unverified_not_safe() {
+        let rolled_back = only(vec![
+            check("infra:web:running", CheckStatus::Passed),
+            check("http:documents", CheckStatus::Unavailable),
+        ]);
+        let assessment = assess_rollback(&healthy(), &rolled_back, true);
+        assert_eq!(assessment.status, RollbackStatus::Unverified);
+        assert!(assessment.findings.iter().all(|f| f.blocking));
+    }
+
+    #[test]
+    fn no_evidence_is_never_a_safe_rollback() {
+        let assessment = assess_rollback(&healthy(), &only(Vec::new()), true);
+        assert_ne!(assessment.status, RollbackStatus::Safe);
+    }
+}
+
 proptest::proptest! {
     #[test]
     fn comparing_a_healthy_state_with_itself_never_fails(

@@ -43,6 +43,8 @@ run_states! {
     CandidateStarting => "CANDIDATE_STARTING",
     UpgradeRunning => "UPGRADE_RUNNING",
     CandidateVerifying => "CANDIDATE_VERIFYING",
+    RollbackStarting => "ROLLBACK_STARTING",
+    RollbackVerifying => "ROLLBACK_VERIFYING",
     Comparing => "COMPARING",
     Reporting => "REPORTING",
     Cleaning => "CLEANING",
@@ -87,7 +89,9 @@ impl RunState {
             Self::BaselineVerifying => Self::CandidateStarting,
             Self::CandidateStarting => Self::UpgradeRunning,
             Self::UpgradeRunning => Self::CandidateVerifying,
-            Self::CandidateVerifying => Self::Comparing,
+            Self::CandidateVerifying | Self::RollbackVerifying => Self::Comparing,
+            // Optional: only runs that rehearse a rollback pass through these.
+            Self::RollbackStarting => Self::RollbackVerifying,
             Self::Comparing => Self::Reporting,
             Self::Reporting => Self::Cleaning,
             Self::Cleaning => Self::Completed,
@@ -112,10 +116,17 @@ impl RunState {
             Self::Cleaning => !self.is_terminal(),
             // Resume re-enters at the snapshot.
             Self::SnapshotReady => matches!(self, Self::Capturing | Self::Interrupted),
-            // A baseline that cannot start still produces a report.
+            // The rollback rehearsal follows the candidate's verification.
+            Self::RollbackStarting => self == Self::CandidateVerifying,
+            // A baseline that cannot start still produces a report, and so does a
+            // rollback that could not even begin.
             Self::Comparing => matches!(
                 self,
-                Self::CandidateVerifying | Self::BaselineStarting | Self::BaselineVerifying
+                Self::CandidateVerifying
+                    | Self::RollbackStarting
+                    | Self::RollbackVerifying
+                    | Self::BaselineStarting
+                    | Self::BaselineVerifying
             ),
             _ => self.forward() == Some(to),
         };
@@ -160,6 +171,37 @@ mod tests {
             state = state.transition(next).unwrap();
         }
         assert_eq!(state, RunState::Completed);
+    }
+
+    #[test]
+    fn the_rollback_rehearsal_is_an_optional_detour_after_the_candidate() {
+        let mut state = RunState::CandidateVerifying;
+        for next in [
+            RunState::RollbackStarting,
+            RunState::RollbackVerifying,
+            RunState::Comparing,
+            RunState::Reporting,
+        ] {
+            state = state.transition(next).unwrap();
+        }
+        assert_eq!(state, RunState::Reporting);
+        // It cannot be entered from anywhere else. One that could not even start
+        // (the upgraded data could not be exported) still reaches the comparison.
+        assert!(
+            RunState::BaselineVerifying
+                .transition(RunState::RollbackStarting)
+                .is_err()
+        );
+        assert!(
+            RunState::RollbackStarting
+                .transition(RunState::Comparing)
+                .is_ok()
+        );
+        assert!(
+            RunState::RollbackVerifying
+                .transition(RunState::CandidateVerifying)
+                .is_err()
+        );
     }
 
     #[test]

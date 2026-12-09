@@ -127,7 +127,7 @@ pub(crate) fn load(run_dir: &Path) -> EngineResult<Option<Snapshot>> {
     }
 }
 
-async fn hash_file(path: PathBuf) -> EngineResult<(u64, String)> {
+pub(crate) async fn hash_file(path: PathBuf) -> EngineResult<(u64, String)> {
     let shown = path.clone();
     tokio::task::spawn_blocking(move || {
         let mut file = std::fs::File::open(&path)?;

@@ -84,6 +84,31 @@ pub enum Strategy {
     Parallel,
 }
 
+/// Whether to rehearse going back after the upgrade.
+///
+/// Many upgrades cannot be undone: a migration drops a column, or changes data
+/// the previous version cannot read. The rehearsal starts the *current* versions
+/// on the data the upgrade produced, and reports whether they still work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RollbackMode {
+    /// Do not rehearse a rollback.
+    #[default]
+    Off,
+    /// Rehearse it and report the result; it does not change the verdict.
+    Check,
+    /// Rehearse it, and fail the run when the previous versions cannot be put
+    /// back.
+    Require,
+}
+
+impl RollbackMode {
+    /// True when a rollback is rehearsed.
+    pub const fn is_enabled(self) -> bool {
+        !matches!(self, Self::Off)
+    }
+}
+
 /// Rehearsal behaviour.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -100,6 +125,8 @@ pub struct RehearsalConfig {
     pub stability_window_secs: u64,
     /// Leave the rehearsal resources in place when the verdict is not PASS.
     pub keep_on_failure: bool,
+    /// Rehearse putting the previous versions back after the upgrade.
+    pub rollback: RollbackMode,
 }
 
 impl Default for RehearsalConfig {
@@ -111,6 +138,7 @@ impl Default for RehearsalConfig {
             startup_timeout_secs: 600,
             stability_window_secs: 20,
             keep_on_failure: false,
+            rollback: RollbackMode::Off,
         }
     }
 }

@@ -67,12 +67,27 @@ fn run_id() -> RunId {
 }
 
 async fn execute(fixture: &Fixture) -> Outcome {
-    let plan = plan(fixture, CONFIG).await;
+    execute_with(fixture, CONFIG).await
+}
+
+async fn execute_with(fixture: &Fixture, config: &str) -> Outcome {
+    let plan = plan(fixture, config).await;
     fixture
         .engine
         .execute(plan, run_id(), "{}", CancellationToken::new())
         .await
         .unwrap()
+}
+
+/// The standard configuration with a rollback mode switched on.
+fn with_rollback(mode: &str) -> String {
+    CONFIG.replace(
+        "stability_window_secs = 0",
+        &format!(
+            "stability_window_secs = 0
+rollback = \"{mode}\""
+        ),
+    )
 }
 
 /// The safety invariants that must hold however a run ends.
@@ -596,4 +611,160 @@ async fn an_export_in_a_paused_container_is_not_forgotten() {
     assert!(!report.is_complete(), "{report:?}");
     let again = fixture.engine.cleanup(&run_id()).await.unwrap();
     assert!(!again.is_complete(), "the record was dropped: {again:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_rollback_is_not_rehearsed_unless_asked_for() {
+    let fixture = fixture(FakeRuntime::default());
+    let outcome = execute(&fixture).await;
+    assert!(outcome.report.rollback.is_none());
+    let state = fixture.runtime.state();
+    assert!(
+        state
+            .created
+            .iter()
+            .all(|spec| !spec.name.contains("-rollback-")),
+        "no rollback environment was created"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn previous_versions_that_work_on_the_upgraded_data_are_a_safe_rollback() {
+    let fixture = fixture(FakeRuntime::default());
+    let outcome = execute_with(&fixture, &with_rollback("require")).await;
+    let rollback = outcome.report.rollback.as_ref().unwrap();
+    assert_eq!(
+        rollback.status,
+        RollbackStatus::Safe,
+        "{}",
+        rollback.summary
+    );
+    assert!(rollback.required);
+    assert!(rollback.observation.is_some());
+    assert_eq!(outcome.report.verdict, Verdict::Pass);
+    assert!(outcome.cleanup.is_complete());
+    assert_nothing_left(&fixture.runtime);
+    assert_production_untouched(&fixture.runtime);
+
+    // The rollback ran the *current* image, on a network of its own.
+    let state = fixture.runtime.state();
+    let web = state
+        .created
+        .iter()
+        .find(|spec| spec.name.contains("-rollback-svc-web"))
+        .expect("the rollback started the web service");
+    let baseline = state
+        .created
+        .iter()
+        .find(|spec| spec.name.contains("-baseline-svc-web"))
+        .unwrap();
+    let candidate = state
+        .created
+        .iter()
+        .find(|spec| spec.name.contains("-candidate-svc-web"))
+        .unwrap();
+    assert_eq!(web.image, baseline.image);
+    assert_ne!(web.image, candidate.image);
+    assert!(web.network.as_deref().unwrap().contains("rollback"));
+    drop(state);
+
+    // The upgraded data is a copy of production data: gone with the run.
+    let dir = fixture.engine.journal.run_dir(&run_id()).unwrap();
+    assert!(!dir.join("snapshot").exists(), "upgraded data was retained");
+    let timeline: Vec<&str> = outcome
+        .report
+        .timeline
+        .iter()
+        .map(|e| e.state.as_str())
+        .collect();
+    assert!(timeline.contains(&"ROLLBACK_STARTING"), "{timeline:?}");
+    assert!(timeline.contains(&"ROLLBACK_VERIFYING"), "{timeline:?}");
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_unsafe_rollback_is_reported_without_failing_the_run_by_default() {
+    let fixture = fixture(FakeRuntime {
+        rollback_documents: Some(40),
+        ..FakeRuntime::default()
+    });
+    let outcome = execute_with(&fixture, &with_rollback("check")).await;
+    let rollback = outcome.report.rollback.as_ref().unwrap();
+    assert_eq!(rollback.status, RollbackStatus::Unsafe);
+    assert!(!rollback.required);
+    assert_eq!(outcome.report.verdict, Verdict::Pass, "advisory by default");
+    let finding = outcome
+        .report
+        .findings
+        .iter()
+        .find(|f| f.title.starts_with("Rollback: "))
+        .expect("the finding is in the main list");
+    assert!(!finding.blocking);
+    assert!(finding.remediation.is_some());
+    assert_nothing_left(&fixture.runtime);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_required_rollback_that_is_unsafe_fails_the_run() {
+    let fixture = fixture(FakeRuntime {
+        rollback_documents: Some(40),
+        ..FakeRuntime::default()
+    });
+    let outcome = execute_with(&fixture, &with_rollback("require")).await;
+    assert_eq!(outcome.report.verdict, Verdict::Fail);
+    assert_eq!(
+        outcome.report.rollback.as_ref().unwrap().status,
+        RollbackStatus::Unsafe
+    );
+    assert!(
+        outcome.report.summary.contains("Rollback"),
+        "{}",
+        outcome.report.summary
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_export_that_fails_means_unverified_and_never_a_silent_pass_when_required() {
+    let failing = || {
+        fixture(FakeRuntime {
+            fail_rollback_export: true,
+            ..FakeRuntime::default()
+        })
+    };
+
+    let fixture = failing();
+    let outcome = execute_with(&fixture, &with_rollback("check")).await;
+    let rollback = outcome.report.rollback.as_ref().unwrap();
+    assert_eq!(rollback.status, RollbackStatus::Unverified);
+    assert!(
+        rollback.summary.contains("out of shared memory"),
+        "{}",
+        rollback.summary
+    );
+    assert_eq!(
+        outcome.report.verdict,
+        Verdict::Pass,
+        "the upgrade result is kept"
+    );
+    assert_nothing_left(&fixture.runtime);
+
+    let fixture = failing();
+    let outcome = execute_with(&fixture, &with_rollback("require")).await;
+    assert_eq!(outcome.report.verdict, Verdict::Inconclusive);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_upgrade_that_changes_no_image_has_nothing_to_roll_back() {
+    let fixture = fixture(FakeRuntime::default());
+    let config = with_rollback("require").replace("web = \"example/web:2\"", "");
+    let outcome = execute_with(&fixture, &config).await;
+    let rollback = outcome.report.rollback.as_ref().unwrap();
+    assert_eq!(rollback.status, RollbackStatus::NotApplicable);
+    assert!(
+        outcome
+            .report
+            .findings
+            .iter()
+            .all(|f| !f.title.starts_with("Rollback: ")),
+        "nothing to roll back is not a failure"
+    );
 }
