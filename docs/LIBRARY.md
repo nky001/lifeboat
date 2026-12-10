@@ -14,7 +14,7 @@ All are on [crates.io](https://crates.io/crates/lifeboat-engine). To depend on
 the engine:
 
 ```sh
-cargo add lifeboat-engine@=0.2.1
+cargo add lifeboat-engine@=0.2.2
 ```
 
 | Crate | What you would use it for |

@@ -7,7 +7,7 @@
 # checks its SHA-256, and copies one file. It never uses sudo.
 #
 # Settings (environment variables):
-#   LIFEBOAT_VERSION      release to install, e.g. 0.2.1  [default: latest]
+#   LIFEBOAT_VERSION      release to install, e.g. 0.2.2  [default: latest]
 #   LIFEBOAT_INSTALL_DIR  where to put the binary
 #                         [default: /usr/local/bin as root, else ~/.local/bin]
 #   LIFEBOAT_BASE_URL     where releases are, for mirrors and testing
