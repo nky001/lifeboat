@@ -46,8 +46,8 @@ class Page:
 SECTIONS: list[tuple[str, list[Page]]] = [
     ("Start", [
         Page("docs/INSTALL.md", "install", "Install",
-             "Install Lifeboat on Linux (x86-64 or ARM64) with a checksum-verified installer, "
-             "a release binary or cargo install, and check where it came from."),
+             "Install Lifeboat on Linux (x86-64 or ARM64): verified installer, .deb or .rpm "
+             "package, container image, release binary, or Cargo."),
         Page("examples/demo/README.md", "demo", "Five-minute demo",
              "Try Lifeboat in five minutes: rehearse a broken and a fixed upgrade of a small "
              "Docker Compose app, then see whether you could roll back."),
@@ -225,8 +225,8 @@ FAQ: list[tuple[str, str]] = [
      "your actual data in sealed networks with no route to the internet or the host, and it "
      "proves that before starting your application."),
     ("How do I install it?",
-     "On Linux, run the checksum-verifying installer from the install page, download a release "
-     "binary, or use cargo install lifeboat --locked with Rust 1.92 or newer."),
+     "On Linux, run the checksum-verifying installer from the install page, install the .deb "
+     "or .rpm package, run the ghcr.io/nky001/lifeboat container image, or use cargo install lifeboat --locked with Rust 1.92 or newer."),
 ]
 
 

@@ -4,6 +4,18 @@ Versions follow [SemVer](https://semver.org/). Before 1.0, a minor version may
 break compatibility. The configuration `version` and the report `schema_version`
 are versioned separately.
 
+## 0.2.2
+
+More ways to install. The program itself is unchanged from 0.2.1.
+
+- `.deb` and `.rpm` packages for x86-64 and ARM64, with shell completions.
+- A container image, `ghcr.io/nky001/lifeboat`, with the Docker CLI and Compose.
+- A Homebrew formula is attached to each release.
+- `cargo binstall lifeboat` downloads the release binary.
+- Python wheels and an npm package are built with every release, ready to
+  publish as `lifeboat-cli`.
+- `server.json` describes Lifeboat for the MCP Registry.
+
 ## 0.2.1
 
 Dependency security update. Upgrade from 0.2.0.

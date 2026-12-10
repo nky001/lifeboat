@@ -31,7 +31,7 @@
   <p>Linux on x86-64 or ARM64, with Docker Engine 28 or newer and the Compose plugin.</p>
   <pre><code>curl -fsSL https://raw.githubusercontent.com/nky001/lifeboat/main/scripts/install.sh | sh
 lifeboat doctor</code></pre>
-  <p>The installer checks the download before copying one file, and never uses <code>sudo</code>. With Rust 1.92 or newer, <code>cargo install lifeboat --locked</code> builds it from crates.io instead. <a href="install.html">Install by hand or verify where it came from</a>. Current version: {{version}}.</p>
+  <p>The installer checks the download before copying one file, and never uses <code>sudo</code>. With Rust 1.92 or newer, <code>cargo install lifeboat --locked</code> builds it from crates.io instead. Also available as <code>.deb</code> and <code>.rpm</code> packages, as a container image (<code>ghcr.io/nky001/lifeboat</code>) and with <code>cargo binstall lifeboat</code>. <a href="install.html">All the ways to install, and how to verify them</a>. Current version: {{version}}.</p>
 </section>
 
 <section>
@@ -96,7 +96,7 @@ lifeboat report --format summary</code></pre>
       <tr><th scope="row">Runs on</th><td>Linux x86-64 and ARM64 with Docker Engine 28 or newer and the Compose plugin</td></tr>
       <tr><th scope="row">Databases rehearsed</th><td>PostgreSQL. MySQL, MariaDB and MongoDB are refused. SQLite and Redis files are copied without consistency guarantees</td></tr>
       <tr><th scope="row">Reports</th><td>Terminal, JSON, HTML and JUnit, plus a compact summary for agents</td></tr>
-      <tr><th scope="row">Install</th><td>Checksum-verified installer, release binary, or <code>cargo install lifeboat</code></td></tr>
+      <tr><th scope="row">Install</th><td>Checksum-verified installer, release binary, <code>.deb</code>, <code>.rpm</code>, container image, or <code>cargo install lifeboat</code></td></tr>
       <tr><th scope="row">Version</th><td>{{version}}, written in Rust</td></tr>
       <tr><th scope="row">License</th><td>Apache-2.0, free to use</td></tr>
     </tbody>
