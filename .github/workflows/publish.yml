@@ -107,9 +107,30 @@ jobs:
           PYPI_RESULT: ${{ needs.pypi.result }}
         run: |
           version="${TAG#v}"
+          name=$(jq -r .name server.json)
+          listed=$(curl -fsS "https://registry.modelcontextprotocol.io/v0/servers?search=$name" \
+            | jq --arg n "$name" --arg v "$version" '[.servers[] | (.server // .) | select(.name == $n and .version == $v)] | length')
+          if [ "$listed" != 0 ]; then
+            echo "$name $version is already in the MCP Registry; versions cannot be replaced"
+            exit 0
+          fi
+          # The registry checks each package, so wait until the new version is visible.
+          visible() {
+            for _ in $(seq 1 30); do
+              if "$@"; then return 0; fi
+              sleep 10
+            done
+            return 1
+          }
           keep='[]'
-          [ "$NPM_RESULT" = success ] && keep=$(jq -c '. + ["npm"]' <<<"$keep")
-          [ "$PYPI_RESULT" = success ] && keep=$(jq -c '. + ["pypi"]' <<<"$keep")
+          if [ "$NPM_RESULT" = success ]; then
+            visible sh -c "[ \"\$(npm view lifeboat-cli@$version version 2>/dev/null)\" = $version ]"
+            keep=$(jq -c '. + ["npm"]' <<<"$keep")
+          fi
+          if [ "$PYPI_RESULT" = success ]; then
+            visible curl -fsS -o /dev/null "https://pypi.org/pypi/lifeboat-cli/$version/json"
+            keep=$(jq -c '. + ["pypi"]' <<<"$keep")
+          fi
           jq --arg v "$version" --argjson keep "$keep" \
             '.version = $v | .packages = [.packages[] | select(.registryType as $t | $keep | index($t)) | .version = $v]' \
             server.json >server.tmp
