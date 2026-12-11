@@ -1,0 +1,119 @@
+name: Publish packages
+
+# Publishes a release's npm package and Python wheels, then lists Lifeboat in the
+# MCP Registry. Runs when a release is published, or by hand for an existing one.
+# It uses the files attached to the release, after verifying they were built by
+# this repository's release workflow.
+#
+# Each registry is switched on with a repository variable, so a registry that is
+# not set up is skipped rather than failed:
+#   PUBLISH_NPM=true   needs the NPM_TOKEN secret
+#   PUBLISH_PYPI=true  needs PyPI trusted publishing for this workflow (environment: pypi)
+#   PUBLISH_MCP=true   lists the packages above in the MCP Registry
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, such as v0.2.2
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  npm:
+    if: vars.PUBLISH_NPM == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download and verify the release's npm package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'lifeboat-cli-*.tgz' --dir pkg
+          gh attestation verify pkg/lifeboat-cli-*.tgz --repo "$GITHUB_REPOSITORY"
+      - name: Publish to npm
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          version="${TAG#v}"
+          if [ "$(npm view "lifeboat-cli@$version" version 2>/dev/null)" = "$version" ]; then
+            echo "lifeboat-cli $version is already on npm"
+            exit 0
+          fi
+          npmrc="$RUNNER_TEMP/.npmrc"
+          printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" >"$npmrc"
+          NPM_CONFIG_USERCONFIG="$npmrc" npm publish --provenance --access public pkg/lifeboat-cli-*.tgz
+          rm -f "$npmrc"
+
+  pypi:
+    if: vars.PUBLISH_PYPI == 'true'
+    runs-on: ubuntu-24.04
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download and verify the release's wheels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'lifeboat_cli-*.whl' --dir dist
+          for wheel in dist/*.whl; do
+            gh attestation verify "$wheel" --repo "$GITHUB_REPOSITORY"
+          done
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/
+          skip-existing: true
+
+  mcp-registry:
+    needs: [npm, pypi]
+    # Runs when at least one package registry was published and none failed.
+    if: >-
+      always() && vars.PUBLISH_MCP == 'true'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+      && contains(needs.*.result, 'success')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - name: mcp-publisher, verified
+        run: |
+          curl -fsSL -o mcp-publisher.tar.gz \
+            https://github.com/modelcontextprotocol/registry/releases/download/v1.8.23/mcp-publisher_linux_amd64.tar.gz
+          echo "d338561760933e87af6dfce4673b0b9e76d2bb7b954f8d090a9285a77a2d449c  mcp-publisher.tar.gz" | sha256sum -c -
+          tar -xzf mcp-publisher.tar.gz mcp-publisher
+      - name: Publish server.json
+        env:
+          NPM_RESULT: ${{ needs.npm.result }}
+          PYPI_RESULT: ${{ needs.pypi.result }}
+        run: |
+          version="${TAG#v}"
+          keep='[]'
+          [ "$NPM_RESULT" = success ] && keep=$(jq -c '. + ["npm"]' <<<"$keep")
+          [ "$PYPI_RESULT" = success ] && keep=$(jq -c '. + ["pypi"]' <<<"$keep")
+          jq --arg v "$version" --argjson keep "$keep" \
+            '.version = $v | .packages = [.packages[] | select(.registryType as $t | $keep | index($t)) | .version = $v]' \
+            server.json >server.tmp
+          mv server.tmp server.json
+          cat server.json
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
