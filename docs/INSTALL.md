@@ -75,6 +75,18 @@ gh attestation verify "$name.tar.gz" --repo nky001/lifeboat
 
 These steps run no script from the network.
 
+## Install with pip, pipx or uv
+
+The `lifeboat-cli` package on [PyPI](https://pypi.org/project/lifeboat-cli/) holds
+the same static binary, so nothing is compiled:
+
+```sh
+pipx install lifeboat-cli        # or: uv tool install lifeboat-cli
+lifeboat doctor
+```
+
+It installs the `lifeboat` command. Upgrade with `pipx upgrade lifeboat-cli`.
+
 ## Install with Cargo
 
 With Rust 1.92 or newer and a C compiler, build the published version from
@@ -121,7 +133,7 @@ Lifeboat's.
 lifeboat cleanup --all
 rm -r "${XDG_STATE_HOME:-$HOME/.local/state}/lifeboat"
 sudo rm /usr/local/bin/lifeboat          # or: cargo uninstall lifeboat
-# or: sudo apt remove lifeboat, or: sudo dnf remove lifeboat
+# or: sudo apt remove lifeboat, sudo dnf remove lifeboat, pipx uninstall lifeboat-cli
 ```
 
 Lifeboat installs no service, daemon or configuration outside its state directory

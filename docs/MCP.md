@@ -1,8 +1,17 @@
 # Using Lifeboat over MCP
 
 `lifeboat mcp` runs a [Model Context Protocol](https://modelcontextprotocol.io)
-server on standard input and output. In your MCP client's configuration, add
-a server with the command `lifeboat` and the arguments `["mcp"]`.
+server on standard input and output. It is listed in the
+[MCP Registry](https://registry.modelcontextprotocol.io) as
+`io.github.nky001/lifeboat`.
+
+In your MCP client's configuration, add a server with one of these:
+
+| Lifeboat installed | Command | Arguments |
+|---|---|---|
+| Already | `lifeboat` | `["mcp"]` |
+| Not yet, with [uv](https://docs.astral.sh/uv/) | `uvx` | `["--from", "lifeboat-cli", "lifeboat", "mcp"]` |
+
 Global options (`--config`, `--state-dir`) can be given before `mcp`.
 
 ## Tools
