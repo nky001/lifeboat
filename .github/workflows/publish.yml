@@ -55,7 +55,7 @@ jobs:
           fi
           npmrc="$RUNNER_TEMP/.npmrc"
           printf '//registry.npmjs.org/:_authToken=%s\n' "$NPM_TOKEN" >"$npmrc"
-          NPM_CONFIG_USERCONFIG="$npmrc" npm publish --provenance --access public pkg/lifeboat-cli-*.tgz
+          NPM_CONFIG_USERCONFIG="$npmrc" npm publish --provenance --access public ./pkg/lifeboat-cli-*.tgz
           rm -f "$npmrc"
 
   pypi:
