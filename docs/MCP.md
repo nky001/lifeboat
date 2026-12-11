@@ -10,6 +10,7 @@ In your MCP client's configuration, add a server with one of these:
 | Lifeboat installed | Command | Arguments |
 |---|---|---|
 | Already | `lifeboat` | `["mcp"]` |
+| Not yet, with Node.js | `npx` | `["-y", "lifeboat-cli", "mcp"]` |
 | Not yet, with [uv](https://docs.astral.sh/uv/) | `uvx` | `["--from", "lifeboat-cli", "lifeboat", "mcp"]` |
 
 Global options (`--config`, `--state-dir`) can be given before `mcp`.

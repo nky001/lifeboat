@@ -75,6 +75,16 @@ gh attestation verify "$name.tar.gz" --repo nky001/lifeboat
 
 These steps run no script from the network.
 
+## Install with npm
+
+The `lifeboat-cli` package on [npm](https://www.npmjs.com/package/lifeboat-cli)
+holds the same static binaries and runs no install scripts:
+
+```sh
+npm install -g lifeboat-cli      # or run it once: npx -y lifeboat-cli doctor
+lifeboat doctor
+```
+
 ## Install with pip, pipx or uv
 
 The `lifeboat-cli` package on [PyPI](https://pypi.org/project/lifeboat-cli/) holds
@@ -133,7 +143,7 @@ Lifeboat's.
 lifeboat cleanup --all
 rm -r "${XDG_STATE_HOME:-$HOME/.local/state}/lifeboat"
 sudo rm /usr/local/bin/lifeboat          # or: cargo uninstall lifeboat
-# or: sudo apt remove lifeboat, sudo dnf remove lifeboat, pipx uninstall lifeboat-cli
+# or: sudo apt remove lifeboat, sudo dnf remove lifeboat, pipx uninstall lifeboat-cli, npm uninstall -g lifeboat-cli
 ```
 
 Lifeboat installs no service, daemon or configuration outside its state directory
