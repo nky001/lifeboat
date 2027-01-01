@@ -177,6 +177,16 @@ fn compose_file(runbook: &Runbook<'_>, kind: &str, data: &str) -> String {
     out
 }
 
+/// The second override, which takes the database off every network while it is
+/// moved. A client that is cut off cannot write what the export has already
+/// passed, or into a restore that may still be thrown away.
+fn isolation_file(service: &str) -> String {
+    format!(
+        "services:\n  {}:\n    network_mode: none\n    networks: !reset []\n    ports: !reset []\n    links: !reset []",
+        yaml(service)
+    )
+}
+
 /// The change that makes the upgrade permanent, as it would be typed.
 fn edit_lines(runbook: &Runbook<'_>, kind: &str, data: &str) -> String {
     let service = &runbook.database.name;
@@ -248,6 +258,7 @@ pub(crate) fn render(runbook: &Runbook<'_>) -> Option<Files> {
             "EDIT",
             edit_lines(runbook, kind, &data).trim_end().to_owned(),
         ),
+        ("ISOLATE", isolation_file(&runbook.database.name)),
         ("INVENTORY_SQL", procedure::INVENTORY_SQL.to_owned()),
         ("LIST_SQL", shell_quote(procedure::LIST_DATABASES_SQL)),
         (
@@ -447,6 +458,16 @@ mod tests {
         let check = script.find("bash 4.4 or newer is needed").unwrap();
         assert!(check < script.find("INVENTORY_SQL=").unwrap());
         assert!(check < script.find("\"${OLD[@]}\" stop").unwrap());
+    }
+
+    #[test]
+    fn the_database_is_moved_without_a_network() {
+        let script = render_with("shop", &["/srv/compose.yaml".into()]).script;
+        assert!(script.contains(
+            "  \"db\":\n    network_mode: none\n    networks: !reset []\n    ports: !reset []\n"
+        ));
+        assert!(script.contains("\"${OLD_ALONE[@]}\" up --detach --no-deps \"$SERVICE\""));
+        assert!(script.contains("\"${NEW_ALONE[@]}\" up --detach --no-deps \"$SERVICE\""));
     }
 
     #[test]

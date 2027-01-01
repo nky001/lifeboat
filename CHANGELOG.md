@@ -9,9 +9,9 @@ are versioned separately.
 - **`lifeboat upgrade <service> --to <image>`**: rehearses a PostgreSQL upgrade
   by export and restore, including the data path change in PostgreSQL 18, and
   compares owners, roles, extensions, row counts and sequences. A passing run
-  writes `upgrade.sh`, which performs the same steps on your stack, never writes
-  to the old data and brings the old stack back if a step fails. See
-  `docs/UPGRADE.md`.
+  writes `upgrade.sh`, which performs the same steps on your stack with the
+  database off the network, keeps the old data and brings the old stack back if a
+  step fails. See `docs/UPGRADE.md`.
 - Report schema 1.2 adds an `upgrade` section; the summary format adds
   `database_upgrade`.
 - The finding for an unrehearsed in-place major upgrade now points at `upgrade`.

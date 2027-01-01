@@ -86,8 +86,8 @@ Before changing anything, it refuses to continue if:
 
 Then it asks you to type `upgrade`, and:
 
-1. stops the application, and refuses to go on while any other client is still
-   connected to the database,
+1. stops the application, and restarts the database with no network, so that no
+   client, inside or outside the project, can write to it until the move is over,
 2. exports the roles and every database, and records what they hold,
 3. starts the new version on a new, empty volume and restores into it,
 4. compares the new data with the old,
@@ -142,8 +142,10 @@ upgrade is not in it.**
 - Custom tablespaces are not supported. The rehearsal fails on them.
 - Options on the database's mounts other than read-only, such as SELinux labels,
   are not copied into the override.
-- Clients outside the Compose project must be stopped by you. The script refuses
-  while they are connected.
+- Clients outside the Compose project are cut off while the database is moved,
+  and their writes fail until it is back. A client that reaches the database
+  through a shared socket volume must be stopped by you; the script refuses while
+  one is connected.
 - Change configuration separately. An upgrade with environment changes is
   refused.
 - You need disk space for a second copy of the database and for the export.

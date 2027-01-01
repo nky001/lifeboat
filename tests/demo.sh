@@ -107,6 +107,8 @@ bash "$WORK/demo/upgrade/upgrade.sh" --yes >"$WORK/pg-run.log" 2>&1
 code=$?
 expect "the upgrade script succeeds" 0 "$code"
 [ "$code" = 0 ] || tail -30 "$WORK/pg-run.log"
+# The script starts the application without waiting for it to answer.
+docker compose -f compose.yaml -f upgrade/compose.upgrade.yaml up --detach --wait >/dev/null 2>&1
 expect "every book survived the move" '{"count": 1200}' "$(docker compose -f compose.yaml \
   -f upgrade/compose.upgrade.yaml exec -T app wget -qO- http://127.0.0.1:8000/api/books)"
 

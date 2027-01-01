@@ -4,8 +4,10 @@
 #
 # It stops the application, exports every database, restores them into new
 # storage with the new version, checks that nothing is missing or extra, and
-# starts the stack. The old data is never written to, and nothing is deleted.
-# If a step fails before the application starts, the old stack is started again.
+# starts the stack. The database has no network while it is moved, so nothing
+# can write to it from outside. The old data is never altered by the move, and
+# nothing is deleted. If a step fails before the application starts, the old
+# stack is started again.
 #
 # Usage: ./upgrade.sh [--yes]
 set -Eeuo pipefail
@@ -36,8 +38,15 @@ BACKUP="$HERE/backup-$(date +%Y%m%d-%H%M%S)"
 OLD=(docker compose -p "$PROJECT")
 for file in "${COMPOSE_FILES[@]}"; do OLD+=(-f "$file"); done
 NEW=("${OLD[@]}" -f "$OVERRIDE")
-OLD_DB=("${OLD[@]}" exec -T "$SERVICE")
-NEW_DB=("${NEW[@]}" exec -T "$SERVICE")
+# The same two stacks with the database off every network, for the move itself.
+ISOLATE="$HERE/compose.isolate.yaml"
+cat >"$ISOLATE" <<'LIFEBOAT_ISOLATE'
+@@ISOLATE@@
+LIFEBOAT_ISOLATE
+OLD_ALONE=("${OLD[@]}" -f "$ISOLATE")
+NEW_ALONE=("${NEW[@]}" -f "$ISOLATE")
+OLD_DB=("${OLD_ALONE[@]}" exec -T "$SERVICE")
+NEW_DB=("${NEW_ALONE[@]}" exec -T "$SERVICE")
 
 INVENTORY_SQL="$(cat <<'SQL'
 @@INVENTORY_SQL@@
@@ -96,6 +105,10 @@ running_hash="$(docker inspect --format '{{index .Config.Labels "com.docker.comp
 file_hash="$("${OLD[@]}" config --hash "$SERVICE" | awk '{print $NF}')"
 [ "$running_hash" = "$file_hash" ] ||
   die "the Compose files changed since the database was started, so the old stack could not be restored faithfully"
+# The database container is recreated below, which takes whatever its tag names now.
+reference="$(docker inspect --format '{{.Config.Image}}' "$container")"
+[ "$(docker image inspect --format '{{.Id}}' "$reference" 2>/dev/null || true)" = "$OLD_IMAGE_ID" ] ||
+  die "the image $reference has moved since the database was started, so recreating it would change its version"
 
 if [ "$NEW_DATA_KIND" = volume ]; then
   ! docker volume inspect "$NEW_DATA" >/dev/null 2>&1 ||
@@ -103,7 +116,8 @@ if [ "$NEW_DATA_KIND" = volume ]; then
 else
   [ ! -e "$NEW_DATA" ] || die "$NEW_DATA already exists; move it away or rehearse again"
 fi
-"${NEW[@]}" config --quiet || die "the override does not fit the Compose files"
+{ "${NEW[@]}" config --quiet && "${OLD_ALONE[@]}" config --quiet && "${NEW_ALONE[@]}" config --quiet; } ||
+  die "the overrides do not fit the Compose files"
 
 if [ "${1:-}" != --yes ]; then
   printf 'This stops every service of %s until the upgrade finishes.\nType "upgrade" to continue: ' "$PROJECT"
@@ -134,7 +148,7 @@ started_at=$SECONDS
 
 say "Stopping the application"
 "${OLD[@]}" stop
-"${OLD[@]}" start "$SERVICE"
+"${OLD_ALONE[@]}" up --detach --no-deps "$SERVICE"
 wait_ready OLD_DB
 
 others="$("${OLD_DB[@]}" psql --no-psqlrc --no-password --tuples-only --no-align \
@@ -162,7 +176,7 @@ inventory OLD_DB >"$BACKUP/before.txt"
 "${OLD[@]}" stop "$SERVICE"
 
 say "Starting the new version on empty storage"
-"${NEW[@]}" up --detach --no-deps "$SERVICE"
+"${NEW_ALONE[@]}" up --detach --no-deps "$SERVICE"
 wait_ready NEW_DB
 
 say "Restoring"

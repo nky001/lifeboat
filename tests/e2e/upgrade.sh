@@ -72,12 +72,15 @@ RUN d=/usr/local/share/postgresql/extension \
 EOF
 docker build -q -t lbup-postgres:16 "$WORK/image" >/dev/null || exit 1
 docker pull -q postgres:18-alpine >/dev/null || exit 1
+# Also run as a client and tagged over the custom image below, so it must be local.
+docker pull -q postgres:16-alpine >/dev/null || exit 1
 
 cat >"$WORK/stack/init.sql" <<'EOF'
 create table orders(id serial primary key, item text);
 insert into orders(item) select 'item ' || g from generate_series(1, 2000) g;
 create role reporter login password 'reporter-demo';
 grant select on orders to reporter;
+create table pings(id serial primary key);
 create database "Second DB" owner reporter;
 \connect "Second DB"
 create table notes(body text);
@@ -143,19 +146,6 @@ else
   ok "no password in the script or override"
 fi
 
-say "the script stops while another client is connected"
-CLIENT="$(docker run -d --network "${PROJECT}_default" -e PGPASSWORD=demo-only-password postgres:16-alpine \
-  sh -c 'while true; do psql -h db -U app -d shop -c "select pg_sleep(600)"; sleep 0.2; done')"
-sleep 3
-bash "$WORK/first/upgrade.sh" --yes >"$WORK/client.log" 2>&1
-expect "exit code" 1 $?
-says "says why" "$WORK/client.log" "still connected"
-says "brings the old stack back" "$WORK/client.log" "old stack is running"
-docker rm --force "$CLIENT" >/dev/null 2>&1
-CLIENT=""
-wait_for_db
-expect "data unchanged" "$BEFORE" "$(data)"
-
 say "a restore that fails brings the old stack back"
 query shop "create extension lbdemo" >/dev/null
 bash "$WORK/first/upgrade.sh" --yes >"$WORK/broken.log" 2>&1
@@ -165,19 +155,45 @@ says "brings the old stack back" "$WORK/broken.log" "old stack is running"
 wait_for_db
 expect "data unchanged" "$BEFORE" "$(data)"
 expect "old version is back" 16 "$(query shop "show server_version" | cut -d. -f1)"
+# The move happens without a network, so the network has to come back too.
+expect "reachable by other containers again" 0 "$(docker run --rm --network "${PROJECT}_default" \
+  postgres:16-alpine pg_isready -q -h db -U app; echo $?)"
 query shop "drop extension lbdemo" >/dev/null
 bash "$WORK/first/upgrade.sh" --yes >"$WORK/again.log" 2>&1
 expect "leftover volume is not reused" 1 $?
 says "says why" "$WORK/again.log" "already exists"
 
-say "the upgrade"
+say "an image tag that moved since the database started is refused"
+docker tag lbup-postgres:16 lbup-postgres:kept
+docker tag postgres:16-alpine lbup-postgres:16
+# Answering "no" keeps this from upgrading if the check is ever lost.
+echo no | bash "$WORK/first/upgrade.sh" >"$WORK/moved.log" 2>&1
+expect "exit code" 1 $?
+says "says why" "$WORK/moved.log" "has moved"
+docker tag lbup-postgres:kept lbup-postgres:16
+docker image rm lbup-postgres:kept >/dev/null
+
+say "the upgrade, while a client outside the project keeps writing"
 upgrade second "$WORK/second"
 expect "rehearsal exit code" 0 $?
+CLIENT="$(docker run -d --network "${PROJECT}_default" -e PGPASSWORD=demo-only-password postgres:16-alpine \
+  sh -c 'while true; do psql -h db -U app -d shop -qAt -c "insert into pings default values returning id" 2>/dev/null; sleep 0.2; done')"
+sleep 3
 bash "$WORK/second/upgrade.sh" --yes >"$WORK/run.log" 2>&1
 code=$?
 expect "script exit code" 0 "$code"
 [ "$code" = 0 ] || tail -30 "$WORK/run.log"
 wait_for_db
+docker stop -t 1 "$CLIENT" >/dev/null
+acknowledged="$(docker logs "$CLIENT" 2>/dev/null | grep -c '^[0-9]')"
+docker rm "$CLIENT" >/dev/null
+CLIENT=""
+stored="$(query shop "select count(*) from pings")"
+if [ "$acknowledged" -gt 0 ] && [ "$stored" -ge "$acknowledged" ]; then
+  ok "no acknowledged write is lost ($stored stored, $acknowledged acknowledged)"
+else
+  bad "writes were lost: $stored stored, $acknowledged acknowledged"
+fi
 expect "new version" 18 "$(docker compose -p "$PROJECT" -f "$WORK/stack/compose.yaml" -f "$WORK/second/compose.upgrade.yaml" \
   exec -T db psql -X -At -U app -d shop -c "show server_version" | cut -d. -f1)"
 expect "same data" "$BEFORE" "$(data)"
