@@ -11,8 +11,8 @@ use crate::policy::Issue;
 use crate::verdict::{Coverage, Finding, Verdict};
 
 /// Version of the JSON report format. The major number changes only when a
-/// consumer could break; 1.1 added `rollback`.
-pub const REPORT_SCHEMA_VERSION: &str = "1.1";
+/// consumer could break; 1.1 added `rollback`, 1.2 added `upgrade`.
+pub const REPORT_SCHEMA_VERSION: &str = "1.2";
 
 /// Whether the previous versions can be put back after the upgrade.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,6 +53,31 @@ pub struct RollbackReport {
     pub required: bool,
     /// Evidence from the previous versions on the upgraded data.
     pub observation: Option<Observation>,
+}
+
+/// A database upgrade rehearsed by export and restore.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UpgradeReport {
+    /// The upgraded service.
+    pub service: String,
+    /// Image production runs.
+    pub from: String,
+    /// Image it moves to.
+    pub to: String,
+    /// Databases moved.
+    pub databases: u64,
+    /// Tables and rows found in them after the move.
+    pub tables: u64,
+    /// Rows in those tables.
+    pub rows: u64,
+    /// Time to export, measured on production while it was running.
+    pub export_ms: u64,
+    /// Time to restore, measured on the copy under rehearsal resource limits.
+    pub restore_ms: Option<u64>,
+    /// Time for the application to become ready, measured on the copy.
+    pub start_ms: Option<u64>,
+    /// Whether the upgrade script was written. Only a passing run writes one.
+    pub script_written: bool,
 }
 
 /// The images of one rehearsed service.
@@ -152,6 +177,9 @@ pub struct RunReport {
     /// Whether going back is possible. Absent unless a rollback was rehearsed.
     #[serde(default)]
     pub rollback: Option<RollbackReport>,
+    /// The database upgrade, for `lifeboat upgrade` runs.
+    #[serde(default)]
+    pub upgrade: Option<UpgradeReport>,
     /// Every operation performed against production resources.
     pub production_access: Vec<String>,
     /// Timeline.

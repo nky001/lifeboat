@@ -4,6 +4,18 @@ Versions follow [SemVer](https://semver.org/). Before 1.0, a minor version may
 break compatibility. The configuration `version` and the report `schema_version`
 are versioned separately.
 
+## 0.3.0
+
+- **`lifeboat upgrade <service> --to <image>`**: rehearses a PostgreSQL upgrade
+  by export and restore, including the data path change in PostgreSQL 18, and
+  compares owners, roles, extensions, row counts and sequences. A passing run
+  writes `upgrade.sh`, which performs the same steps on your stack, never writes
+  to the old data and brings the old stack back if a step fails. See
+  `docs/UPGRADE.md`.
+- Report schema 1.2 adds an `upgrade` section; the summary format adds
+  `database_upgrade`.
+- The finding for an unrehearsed in-place major upgrade now points at `upgrade`.
+
 ## 0.2.2
 
 More ways to install. The program itself is unchanged from 0.2.1.

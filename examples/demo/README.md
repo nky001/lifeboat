@@ -82,11 +82,31 @@ would mean restoring a backup. By default this is advice and the exit code stays
 0. With `--rollback=require` it becomes a failure (exit code 1). See
 [Rehearsing the way back](../../docs/ROLLBACK.md).
 
-## 5. Remove the demo
+## 5. Move the database to PostgreSQL 18
+
+A new major version cannot read the old data files. `upgrade` rehearses moving
+the data by export and restore, and writes the script that does it:
+
+```sh
+lifeboat upgrade db --to postgres:18-alpine --output upgrade
+```
+
+This one is **PASS**, with all 1,200 rows accounted for. Read the script, then
+run it on your pretend production:
+
+```sh
+bash upgrade/upgrade.sh
+docker compose -f compose.yaml -f upgrade/compose.upgrade.yaml exec db psql -U shelf -Atc "select version()"
+```
+
+The old data is still in its volume. [How upgrades work](../../docs/UPGRADE.md).
+
+## 6. Remove the demo
 
 ```sh
 lifeboat cleanup --all
 docker compose down --volumes
+docker volume ls -q --filter name=lifeboat-demo_ | xargs -r docker volume rm
 docker image rm lifeboat-demo/shelf:1.0 lifeboat-demo/shelf:2.0 lifeboat-demo/shelf:2.1 lifeboat-demo/shelf:3.0
 rm -f report.html
 ```

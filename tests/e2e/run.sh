@@ -439,6 +439,11 @@ if wanted lock-timeout; then
   check_invariants
 fi
 
+if wanted upgrade; then
+  say "database upgrade by export and restore, and its script"
+  if LIFEBOAT="$LIFEBOAT" bash "$HERE/upgrade.sh"; then ok "upgrade scenarios"; else bad "upgrade scenarios"; fi
+fi
+
 # Last: it restarts the engine, which also stops the disposable production.
 if wanted daemon-restart; then
   say "the Docker daemon restarts during a run"

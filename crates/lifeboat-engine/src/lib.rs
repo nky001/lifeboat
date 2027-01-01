@@ -14,6 +14,7 @@
 //! | `rehearsal` | Starting one environment |
 //! | `rollback` | Rehearsing a return to the previous versions |
 //! | `collect` | Gathering evidence from it |
+//! | `upgrade` | Moving a database by export and restore, and the script for it |
 //! | [`orchestrator`] | Durable, cancellable execution of a run |
 //!
 //! The engine depends only on the [`lifeboat_core::runtime::ContainerRuntime`]
@@ -29,9 +30,12 @@ pub mod provision;
 mod rehearsal;
 mod rollback;
 mod snapshot;
+mod upgrade;
 
 pub use orchestrator::{Engine, Progress, SilentProgress};
 pub use plan::{Plan, build_plan};
+pub use upgrade::UpgradePlan;
+pub use upgrade::runbook::{COMPOSE_FILE, SCRIPT_FILE};
 
 use lifeboat_core::runtime::RuntimeError;
 use lifeboat_journal::JournalError;

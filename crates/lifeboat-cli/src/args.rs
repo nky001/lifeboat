@@ -134,6 +134,23 @@ pub(crate) enum Command {
         #[arg(long, hide = true)]
         run_id: Option<String>,
     },
+    /// Rehearse a PostgreSQL upgrade by export and restore, and write the
+    /// script that performs it
+    Upgrade {
+        /// The Compose service running PostgreSQL
+        service: String,
+        /// The image to move to, for example postgres:18
+        #[arg(long, value_name = "IMAGE")]
+        to: String,
+        #[command(flatten)]
+        target: Target,
+        /// Also copy the upgrade script and its override into this directory
+        #[arg(long, short, value_name = "DIR")]
+        output: Option<PathBuf>,
+        /// Do not ask for confirmation (required when not interactive)
+        #[arg(long, short)]
+        yes: bool,
+    },
     /// Manage runs
     #[command(subcommand)]
     Runs(RunsCommand),
@@ -245,6 +262,18 @@ mod tests {
             Ok(Some(RollbackArg::Require))
         ));
         assert!(parse(&["--rollback=sometimes"]).is_err());
+    }
+
+    #[test]
+    fn upgrade_needs_a_service_and_an_image() {
+        let parse = |args: &[&str]| {
+            let mut full = vec!["lifeboat", "upgrade"];
+            full.extend_from_slice(args);
+            Cli::try_parse_from(full)
+        };
+        assert!(parse(&["db", "--to", "postgres:18"]).is_ok());
+        assert!(parse(&["db"]).is_err());
+        assert!(parse(&["--to", "postgres:18"]).is_err());
     }
 
     #[test]

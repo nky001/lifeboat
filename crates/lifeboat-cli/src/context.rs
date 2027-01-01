@@ -72,6 +72,9 @@ pub(crate) struct Request {
     /// Overrides `rehearsal.rollback`. Absent in runs started by older versions.
     #[serde(default)]
     pub(crate) rollback: Option<RollbackMode>,
+    /// The database service of `lifeboat upgrade`.
+    #[serde(default)]
+    pub(crate) upgrade: Option<String>,
 }
 
 impl Request {
@@ -100,6 +103,7 @@ impl Request {
                 .or_else(|| loaded.config.deployment.project.clone()),
             candidates: target.candidate.clone(),
             rollback: target.rollback.map(Into::into),
+            upgrade: None,
         })
     }
 
@@ -113,6 +117,7 @@ impl Request {
         if let Some(mode) = self.rollback {
             config.rehearsal.rollback = mode;
         }
+        config.rehearsal.upgrade.clone_from(&self.upgrade);
     }
 
     /// When no project was named, finds the running one that was started from

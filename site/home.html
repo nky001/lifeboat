@@ -44,6 +44,13 @@ lifeboat doctor</code></pre>
   <p>Add a check for what your users care about, such as how many documents they can see. That is what catches the failures health checks miss. <a href="configuration.html">Writing checks</a>.</p>
 </section>
 
+<section id="upgrade">
+  <h2>Upgrade PostgreSQL with a script that has already run once</h2>
+  <p>PostgreSQL 14 is out of support, and version 18 moved where its Docker image keeps data. Lifeboat does the upgrade on a copy of your data first, and only a passing rehearsal writes the script.</p>
+  <pre><code>lifeboat upgrade db --to postgres:18-alpine</code></pre>
+  <p>The script moves the data into a new volume, checks that every database, role, table and row count matches, and starts your stack. It never writes to the old data, and if a step fails before your application starts, the old stack comes back. <a href="upgrade-postgresql.html">How the upgrade works</a>.</p>
+</section>
+
 <section id="rollback">
   <h2>And can you go back?</h2>
   <p>A passing upgrade can still be one-way. Add <code>--rollback</code> and Lifeboat also starts your <em>old</em> version on the data the new one left behind, so you know before you commit.</p>

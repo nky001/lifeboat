@@ -6,7 +6,7 @@ use lifeboat_core::policy::Severity;
 use lifeboat_core::report::{RollbackStatus, RunReport};
 use lifeboat_core::verdict::Verdict;
 
-use crate::text::one_line;
+use crate::text::{duration, one_line};
 
 /// How to decorate terminal output.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,6 +76,29 @@ fn write_summary(out: &mut String, report: &RunReport, style: Style) -> std::fmt
                 one_line(&s.service),
                 one_line(&s.current),
                 one_line(&s.candidate)
+            )?;
+        }
+    }
+
+    if let Some(upgrade) = &report.upgrade {
+        writeln!(out, "\nDatabase moved by export and restore")?;
+        writeln!(
+            out,
+            "  {} database(s), {} table(s), {} row(s) after the move",
+            upgrade.databases, upgrade.tables, upgrade.rows
+        )?;
+        let measured = |ms: Option<u64>| ms.map_or_else(|| "not reached".into(), duration);
+        writeln!(
+            out,
+            "  export {} on production · restore {} and start {} on the copy",
+            duration(upgrade.export_ms),
+            measured(upgrade.restore_ms),
+            measured(upgrade.start_ms)
+        )?;
+        if !upgrade.script_written {
+            writeln!(
+                out,
+                "  No upgrade script: only a passing rehearsal writes one."
             )?;
         }
     }
@@ -193,6 +216,14 @@ mod tests {
     fn the_rollback_verdict_is_spelled_out() {
         let text = render_terminal(&hostile_report(), Style::Plain);
         assert!(text.contains("Rollback  UNSAFE  (required)"), "{text}");
+        assert!(
+            text.contains("2 database(s), 3 table(s), 500 row(s)"),
+            "{text}"
+        );
+        assert!(
+            text.contains("restore 1 min 5 s and start not reached"),
+            "{text}"
+        );
         let colored = render_terminal(&hostile_report(), Style::Color);
         assert!(
             colored.contains("UNSAFE"),

@@ -20,14 +20,14 @@ downloads the latest release over HTTPS, checks its SHA-256 and copies one file 
 Each release has `.deb` and `.rpm` packages with shell completions included:
 
 ```sh
-version=0.2.2
+version=0.3.0
 arch=$(dpkg --print-architecture)     # amd64 or arm64
 curl -fLO "https://github.com/nky001/lifeboat/releases/download/v$version/lifeboat_${version}_$arch.deb"
 sudo apt install "./lifeboat_${version}_$arch.deb"
 ```
 
 ```sh
-version=0.2.2
+version=0.3.0
 curl -fLO "https://github.com/nky001/lifeboat/releases/download/v$version/lifeboat-$version-1.$(uname -m).rpm"
 sudo dnf install "./lifeboat-$version-1.$(uname -m).rpm"
 ```
@@ -55,7 +55,7 @@ Releases are single, statically linked binaries for x86-64 and ARM64, so the sam
 file runs on any Linux distribution.
 
 ```sh
-version=0.2.2
+version=0.3.0
 name="lifeboat-$version-$(uname -m)-unknown-linux-musl"
 base="https://github.com/nky001/lifeboat/releases/download/v$version"
 curl -fL --remote-name-all "$base/$name.tar.gz" "$base/$name.tar.gz.sha256"

@@ -128,6 +128,12 @@ impl ContainerRuntime for DockerRuntime {
             os: i.os.unwrap_or_default(),
             architecture: i.architecture.unwrap_or_default(),
             size_bytes: i.size.unwrap_or(0).max(0).unsigned_abs(),
+            postgres_major: i
+                .config
+                .and_then(|c| c.env)
+                .into_iter()
+                .flatten()
+                .find_map(|v| v.strip_prefix("PG_MAJOR=")?.parse().ok()),
         }))
     }
 

@@ -106,5 +106,11 @@ socket is never mounted into any container Lifeboat creates.
   access.
 - **Undetected writers.** Processes outside the Compose project may write during
   capture.
+- **The upgrade script changes production.** Lifeboat only writes it, and only
+  for a passing rehearsal. Running it stops the stack and creates new storage. It
+  holds no environment values and deletes nothing, and it leaves exports of every
+  database, including role password hashes, in an owner-only `backup-*`
+  directory next to it. Remove that directory when you no longer need it. Anyone
+  who can edit the script before you run it controls what it does.
 - **No telemetry,** no account, and no network calls except to the Docker Engine
   (which pulls images from registries).

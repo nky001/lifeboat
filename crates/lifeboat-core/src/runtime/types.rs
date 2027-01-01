@@ -60,6 +60,8 @@ pub struct ImageInfo {
     pub architecture: String,
     /// Size on disk.
     pub size_bytes: u64,
+    /// `PG_MAJOR` of the official PostgreSQL images and those built on them.
+    pub postgres_major: Option<u64>,
 }
 
 /// Volume metadata.

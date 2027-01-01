@@ -134,6 +134,14 @@ pub(super) fn plan_text(plan: &Plan) -> String {
             database.service.name
         );
     }
+    if let Some(upgrade) = &plan.upgrade {
+        let _ = writeln!(
+            out,
+            "  {}: upgraded by restoring that export into empty storage, as the upgrade \
+             script will",
+            upgrade.service
+        );
+    }
     for source in &plan.sources {
         let _ = writeln!(
             out,

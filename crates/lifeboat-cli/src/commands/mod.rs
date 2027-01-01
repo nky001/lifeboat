@@ -25,7 +25,38 @@ pub(crate) async fn dispatch(cli: Cli, ui: &Ui) -> Result<u8, CliError> {
             target,
             yes,
             run_id,
-        } => check::check(global, ui, &target, yes, run_id.as_deref()).await,
+        } => {
+            let options = check::Options {
+                yes,
+                run_id: run_id.as_deref(),
+                upgrade: None,
+            };
+            check::check(global, ui, &target, &options).await
+        }
+        Command::Upgrade {
+            service,
+            to,
+            mut target,
+            output,
+            yes,
+        } => {
+            if target.rollback.is_some() {
+                return Err(CliError::usage(
+                    "--rollback does not apply to an upgrade: the old data is never changed",
+                    "Remove --rollback.",
+                ));
+            }
+            target.candidate.push((service.clone(), to));
+            let options = check::Options {
+                yes,
+                run_id: None,
+                upgrade: Some(check::Upgrade {
+                    service: &service,
+                    output: output.as_deref(),
+                }),
+            };
+            check::check(global, ui, &target, &options).await
+        }
         Command::Mcp => crate::mcp::serve(global).await,
         Command::Report {
             run,

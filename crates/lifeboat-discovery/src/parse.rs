@@ -1,6 +1,6 @@
 //! Converting resolved Compose JSON into the domain model.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use lifeboat_core::deployment::{
     Dependency, DependencyCondition, Deployment, EnvVar, HealthcheckSpec, Mount, MountKind,
@@ -122,15 +122,19 @@ pub fn parse_compose_config(json: &str) -> Result<Deployment, DiscoveryError> {
             for entry in array(body.get(key)) {
                 let source = string(entry, "source").unwrap_or_else(|| scalar(entry));
                 match sources.get(&source) {
-                    Some(path) => service.mounts.push(Mount {
-                        kind: MountKind::Bind(path.clone()),
-                        target: match string(entry, "target") {
+                    Some(path) => {
+                        let target = match string(entry, "target") {
                             Some(t) if t.starts_with('/') => t,
                             Some(t) => format!("{default_dir}{t}"),
                             None => format!("{default_dir}{source}"),
-                        },
-                        read_only: true,
-                    }),
+                        };
+                        service.injected_mounts.insert(target.clone());
+                        service.mounts.push(Mount {
+                            kind: MountKind::Bind(path.clone()),
+                            target,
+                            read_only: true,
+                        });
+                    }
                     None => deployment
                         .unrecognized
                         .push(format!("{name}.{key}.{source} (not file-based)")),
@@ -268,6 +272,7 @@ fn parse_service(
         user: string(&value, "user").map(|v| unescape(&v)),
         working_dir: string(&value, "working_dir").map(|v| unescape(&v)),
         mounts,
+        injected_mounts: BTreeSet::new(),
         depends_on,
         healthcheck,
         ports,

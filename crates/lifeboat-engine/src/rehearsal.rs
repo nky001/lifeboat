@@ -17,6 +17,7 @@ use crate::isolation::{self, IsolatedNetwork};
 use crate::plan::{Plan, PlannedService, is_database_managed_mount, is_first_boot_mount};
 use crate::provision::Provisioner;
 use crate::snapshot::{self, Snapshot};
+use crate::upgrade::procedure;
 use crate::{EngineError, EngineResult};
 
 const POLL: Duration = Duration::from_secs(1);
@@ -49,6 +50,10 @@ pub(crate) struct Environment {
     /// Service -> why it did not become ready.
     pub(crate) startup_errors: BTreeMap<String, String>,
     pub(crate) startup_ms: Option<u64>,
+    /// For the database being upgraded: how long the restore took, and what
+    /// the server held afterwards.
+    pub(crate) restore_ms: Option<u64>,
+    pub(crate) inventory: Vec<String>,
 }
 
 /// Inputs shared by both environments.
@@ -123,7 +128,146 @@ pub(crate) async fn prepare(context: Context<'_>, side: Side) -> EngineResult<En
         containers: BTreeMap::new(),
         startup_errors: BTreeMap::new(),
         startup_ms: None,
+        restore_ms: None,
+        inventory: Vec::new(),
     })
+}
+
+fn is_upgraded(plan: &Plan, service: &str) -> bool {
+    plan.upgrade.as_ref().is_some_and(|u| u.service == service)
+}
+
+/// Where a mount goes in this environment. Only the new version of an upgraded
+/// database may need its data somewhere else.
+fn data_target(context: Context<'_>, side: Side, planned: &PlannedService, target: &str) -> String {
+    match &context.plan.upgrade {
+        Some(upgrade)
+            if side == Side::Candidate
+                && upgrade.service == planned.service.name
+                && upgrade.data_target == target =>
+        {
+            procedure::new_data_target(
+                target,
+                planned.candidate.postgres_major,
+                planned.service.env("PGDATA"),
+            )
+        }
+        _ => target.to_owned(),
+    }
+}
+
+/// The upgraded database starts before anything it does not depend on, so that
+/// nothing is connected to it while its databases are replaced. The script
+/// does the same.
+fn database_first(plan: &Plan, database: &str) -> Vec<String> {
+    let mut needed = vec![database.to_owned()];
+    let mut next = 0;
+    while let Some(name) = needed.get(next).cloned() {
+        next += 1;
+        if let Some(planned) = plan.services.get(&name) {
+            for dependency in &planned.service.depends_on {
+                if !needed.contains(&dependency.service) {
+                    needed.push(dependency.service.clone());
+                }
+            }
+        }
+    }
+    let (first, rest): (Vec<String>, Vec<String>) = plan
+        .order
+        .iter()
+        .cloned()
+        .partition(|name| needed.contains(name));
+    first.into_iter().chain(rest).collect()
+}
+
+/// Restores the exports with the commands the upgrade script will run.
+async fn move_database(
+    context: Context<'_>,
+    container: &str,
+    service: &str,
+    target: &PostgresTarget,
+) -> EngineResult<Result<(), String>> {
+    let runtime = context.provisioner.runtime;
+    let failed = |what: &str, stderr: String| Ok(Err(format!("{what} failed: {}", stderr.trim())));
+    for roles in context
+        .snapshot
+        .roles
+        .iter()
+        .filter(|r| r.service == service)
+    {
+        let mut apply = ExecRequest::new(procedure::apply_roles(&target.user));
+        apply.stdin = ExecInput::File(snapshot::directory(context.run_dir).join(&roles.file));
+        apply.timeout = Duration::from_secs(300);
+        let output = runtime.exec(container, apply).await?;
+        if output.exit_code != 0 {
+            return failed("restoring roles", output.stderr_text());
+        }
+    }
+    for dump in context
+        .snapshot
+        .databases
+        .iter()
+        .filter(|d| d.service == service)
+    {
+        let mut load = ExecRequest::new(procedure::restore(
+            &target.user,
+            &dump.database,
+            &target.database,
+        ));
+        load.stdin = ExecInput::File(snapshot::verify_dump(context.run_dir, dump).await?);
+        load.timeout = RESTORE_TIMEOUT;
+        let output = runtime.exec(container, load).await?;
+        if output.exit_code != 0 {
+            let what = format!("restoring database {}", dump.database);
+            return failed(&what, output.stderr_text());
+        }
+    }
+    let mut analyze = ExecRequest::new(procedure::analyze(&target.user));
+    analyze.timeout = RESTORE_TIMEOUT;
+    let output = runtime.exec(container, analyze).await?;
+    if output.exit_code != 0 {
+        return failed("rebuilding statistics", output.stderr_text());
+    }
+    Ok(Ok(()))
+}
+
+/// What every database of the server holds. Empty when any of it cannot be
+/// read, so that a partial inventory is never compared.
+async fn inventory(
+    context: Context<'_>,
+    container: &str,
+    service: &str,
+    target: &PostgresTarget,
+) -> EngineResult<Vec<String>> {
+    let mut lines = Vec::new();
+    for dump in context
+        .snapshot
+        .databases
+        .iter()
+        .filter(|d| d.service == service)
+    {
+        let database = PostgresTarget {
+            user: target.user.clone(),
+            database: dump.database.clone(),
+        };
+        let query = database.psql(format!("{};\n", procedure::INVENTORY_SQL));
+        let output = context.provisioner.runtime.exec(container, query).await?;
+        if output.exit_code != 0 || output.truncated {
+            tracing::warn!(
+                database = %dump.database,
+                error = %context.plan.redactor.redact(output.stderr_text().trim()),
+                "could not take an inventory"
+            );
+            return Ok(Vec::new());
+        }
+        lines.extend(
+            output
+                .stdout_text()
+                .lines()
+                .map(|line| format!("{}: {line}", dump.database)),
+        );
+    }
+    Ok(lines)
 }
 
 /// Builds the spec of a workload container. There is no way to give it a port,
@@ -180,7 +324,7 @@ async fn workload_spec(
                     .await?;
                 volumes.push(VolumeMount {
                     volume,
-                    target: mount.target.clone(),
+                    target: data_target(context, environment.side, planned, &mount.target),
                     read_only: false,
                     subpath: None,
                     seed_from_image: true,
@@ -502,7 +646,11 @@ pub(crate) async fn start(
     let mut application_started: Option<Instant> = None;
     let mut deadline = Instant::now() + timeout;
 
-    for name in &plan.order {
+    let order = plan
+        .upgrade
+        .as_ref()
+        .map_or_else(|| plan.order.clone(), |u| database_first(plan, &u.service));
+    for name in &order {
         let Some(planned) = plan.services.get(name) else {
             continue;
         };
@@ -579,7 +727,13 @@ pub(crate) async fn start(
             }
             progress(&format!("{}: restoring {name}", side.as_str()));
             let began = Instant::now();
-            if let Err(reason) = restore(context, &container, name, &target).await? {
+            let upgraded = is_upgraded(plan, name);
+            let restored = if upgraded {
+                move_database(context, &container, name, &target).await?
+            } else {
+                restore(context, &container, name, &target).await?
+            };
+            if let Err(reason) = restored {
                 let changed = planned.baseline.id != planned.candidate.id;
                 // Rejection by a *different* candidate server is evidence, and so
                 // is an older server refusing the data a newer one produced: that
@@ -592,6 +746,11 @@ pub(crate) async fn start(
                 return Err(EngineError::Blocked(format!(
                     "could not restore the snapshot into {name}: {reason}"
                 )));
+            }
+            if upgraded {
+                environment.restore_ms =
+                    Some(u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX));
+                environment.inventory = inventory(context, &container, name, &target).await?;
             }
             // Restore time depends on data size, not on the application.
             deadline += began.elapsed();

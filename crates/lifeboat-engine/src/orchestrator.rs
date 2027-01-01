@@ -16,7 +16,7 @@ use lifeboat_core::lifecycle::RunState;
 use lifeboat_core::ownership::is_owned_by;
 use lifeboat_core::report::{
     ConsistencyReport, EnvironmentInfo, REPORT_SCHEMA_VERSION, RollbackReport, RollbackStatus,
-    RunReport, ServiceVersions, TimelineEntry,
+    RunReport, ServiceVersions, TimelineEntry, UpgradeReport,
 };
 use lifeboat_core::runtime::ContainerRuntime;
 use lifeboat_core::verdict::{Coverage, Finding, FindingKind, Verdict, classify};
@@ -32,6 +32,8 @@ use crate::provision::{CleanupReport, Provisioner, cleanup_run};
 use crate::rehearsal::{self, Context, ToolImages};
 use crate::rollback::{self, NotTested};
 use crate::snapshot::{self, Snapshot};
+use crate::upgrade::runbook::{self, NewImage, Runbook};
+use crate::upgrade::{self, procedure};
 use crate::{EngineError, EngineResult, collect};
 
 const CANCEL_POLL: Duration = Duration::from_millis(500);
@@ -64,6 +66,8 @@ pub struct Outcome {
     pub cleanup: CleanupReport,
     /// Resources were deliberately kept for debugging.
     pub retained: bool,
+    /// The directory holding the upgrade script, when one was written.
+    pub script: Option<PathBuf>,
 }
 
 /// What the rollback rehearsal produced.
@@ -84,6 +88,11 @@ struct Gathered {
     baseline: Option<Observation>,
     candidate: Option<Observation>,
     rollback: Option<RollbackOutcome>,
+    /// What the upgraded database held before and after the move.
+    inventory_before: Vec<String>,
+    inventory_after: Vec<String>,
+    restore_ms: Option<u64>,
+    start_ms: Option<u64>,
 }
 
 /// Executes runs.
@@ -371,6 +380,7 @@ impl Engine {
         // Checked after collecting, so that it covers the whole observation.
         isolation::ensure_undisturbed(provisioner, &baseline.network).await?;
         store().baseline = Some(observation);
+        store().inventory_before = std::mem::take(&mut baseline.inventory);
         if !parallel && !self.keeps_environments(plan) {
             rehearsal::teardown(provisioner, Side::Baseline).await?;
         }
@@ -396,6 +406,12 @@ impl Engine {
         let observation = collect::observe(context, &candidate, &step).await?;
         isolation::ensure_undisturbed(provisioner, &candidate.network).await?;
         store().candidate = Some(observation);
+        {
+            let mut gathered = store();
+            gathered.inventory_after = candidate.inventory.clone();
+            gathered.restore_ms = candidate.restore_ms;
+            gathered.start_ms = candidate.startup_ms;
+        }
 
         if plan.config.rehearsal.rollback.is_enabled() {
             let outcome = self
@@ -571,6 +587,12 @@ impl Engine {
             format!("ended Lifeboat's own unfinished database sessions in {service}")
         }));
 
+        let script = match &plan.upgrade {
+            Some(_) if verdict == Verdict::Pass => Some(write_script(&plan, &run, &run_dir)?),
+            _ => None,
+        };
+        let upgrade = upgrade_report(&plan, &gathered, script.is_some());
+
         self.enter(&run, terminal, verdict.as_str())?;
         self.journal
             .set_outcome(&run, Some(verdict.as_str()), &summary)?;
@@ -626,6 +648,7 @@ impl Engine {
             baseline: gathered.baseline,
             candidate: gathered.candidate,
             rollback,
+            upgrade,
             production_access,
             timeline: self
                 .journal
@@ -645,6 +668,7 @@ impl Engine {
             report,
             cleanup,
             retained: retain,
+            script,
         })
     }
 
@@ -722,6 +746,12 @@ fn database_upgrade_findings(plan: &Plan) -> Vec<Finding> {
         .values()
         .filter(|s| s.service.role == ServiceRole::Postgres)
         .filter(|s| s.baseline.id != s.candidate.id)
+        // An upgrade by export and restore is exactly what was rehearsed.
+        .filter(|s| {
+            plan.upgrade
+                .as_ref()
+                .is_none_or(|u| u.service != s.service.name)
+        })
         .map(|s| {
             let major = |reference: &str| {
                 lifeboat_core::image::ImageRef::parse(reference)
@@ -750,8 +780,9 @@ fn database_upgrade_findings(plan: &Plan) -> Vec<Finding> {
                     s.baseline.reference, s.candidate.reference
                 ),
                 remediation: Some(
-                    "For a major version change plan a dump/restore or pg_upgrade, and check \
-                     the image's data directory layout."
+                    "Rehearse a move by export and restore with `lifeboat upgrade <service> \
+                     --to <image>`, or plan pg_upgrade and check the image's data directory \
+                     layout."
                         .into(),
                 ),
             }
@@ -844,6 +875,13 @@ fn analyse(plan: &Plan, gathered: &Gathered) -> (Vec<Finding>, Coverage, Option<
         finding.evidence = plan.redactor.redact(&finding.evidence);
     }
     findings.extend(database_upgrade_findings(plan));
+    if let (Some(moved), true) = (&plan.upgrade, gathered.candidate.is_some()) {
+        findings.extend(upgrade::inventory_findings(
+            &moved.service,
+            &gathered.inventory_before,
+            &gathered.inventory_after,
+        ));
+    }
     coverage
         .not_verified
         .extend(uncompared_databases(plan, gathered));
@@ -874,6 +912,11 @@ fn uncompared_databases(plan: &Plan, gathered: &Gathered) -> Option<String> {
         .flat_map(|snapshot| &snapshot.databases)
         .filter(|dump| dump.database != "postgres")
         .filter(|dump| {
+            plan.upgrade
+                .as_ref()
+                .is_none_or(|u| u.service != dump.service)
+        })
+        .filter(|dump| {
             plan.services.get(&dump.service).is_some_and(|planned| {
                 PostgresTarget::from_service(&planned.service).database != dump.database
             })
@@ -882,6 +925,86 @@ fn uncompared_databases(plan: &Plan, gathered: &Gathered) -> Option<String> {
         .collect();
     (!names.is_empty())
         .then(|| format!("Databases restored but not compared: {}.", names.join(", ")))
+}
+
+/// Table and row totals of an inventory.
+fn totals(inventory: &[String]) -> (u64, u64) {
+    inventory
+        .iter()
+        .filter(|line| line.contains(": table "))
+        .filter_map(|line| line.rsplit_once(" rows=")?.1.parse::<u64>().ok())
+        .fold((0, 0), |(tables, rows), n| (tables + 1, rows + n))
+}
+
+fn upgrade_report(plan: &Plan, gathered: &Gathered, script_written: bool) -> Option<UpgradeReport> {
+    let service = &plan.upgrade.as_ref()?.service;
+    let planned = plan.services.get(service)?;
+    let snapshot = gathered.snapshot.as_ref()?;
+    let (tables, rows) = totals(&gathered.inventory_after);
+    let databases = snapshot
+        .databases
+        .iter()
+        .filter(|d| &d.service == service)
+        .count();
+    Some(UpgradeReport {
+        service: service.clone(),
+        from: planned.baseline.reference.clone(),
+        to: planned.candidate.reference.clone(),
+        databases: databases as u64,
+        tables,
+        rows,
+        export_ms: snapshot.export_ms,
+        restore_ms: gathered.restore_ms,
+        start_ms: gathered.start_ms,
+        script_written,
+    })
+}
+
+/// Writes the script for a passing upgrade into the run directory.
+fn write_script(plan: &Plan, run: &RunId, run_dir: &std::path::Path) -> EngineResult<PathBuf> {
+    let missing = || EngineError::Blocked("the upgrade script could not be generated".into());
+    let moved = plan.upgrade.as_ref().ok_or_else(missing)?;
+    let planned = plan.services.get(&moved.service).ok_or_else(missing)?;
+    let target = PostgresTarget::from_service(&planned.service);
+    let images: Vec<NewImage> = plan
+        .services
+        .values()
+        .filter(|s| s.baseline.id != s.candidate.id)
+        .filter_map(|s| {
+            Some(NewImage {
+                service: s.service.name.clone(),
+                reference: s.candidate.reference.clone(),
+                id: s.candidate.id.clone()?,
+            })
+        })
+        .collect();
+    let run = run.to_string();
+    let files = runbook::render(&Runbook {
+        run: &run,
+        version: env!("CARGO_PKG_VERSION"),
+        project: &plan.project,
+        compose_files: &plan.compose_files,
+        database: &planned.service,
+        user: &target.user,
+        primary: &target.database,
+        old_image_id: planned.baseline.id.as_deref().ok_or_else(missing)?,
+        new_images: &images,
+        old_target: &moved.data_target,
+        new_target: &procedure::new_data_target(
+            &moved.data_target,
+            planned.candidate.postgres_major,
+            planned.service.env("PGDATA"),
+        ),
+        new_major: planned.candidate.postgres_major,
+        lock_wait_secs: plan.config.snapshot.lock_wait_timeout_secs,
+        wait_secs: plan.config.rehearsal.startup_timeout_secs,
+    })
+    .ok_or_else(missing)?;
+    let dir = run_dir.join("upgrade");
+    std::fs::create_dir_all(&dir).map_err(|e| EngineError::io(&dir, e))?;
+    snapshot::write_private(&dir.join(runbook::SCRIPT_FILE), files.script.as_bytes())?;
+    snapshot::write_private(&dir.join(runbook::COMPOSE_FILE), files.compose.as_bytes())?;
+    Ok(dir)
 }
 
 fn summarize(verdict: Verdict, findings: &[Finding], coverage: &Coverage) -> String {

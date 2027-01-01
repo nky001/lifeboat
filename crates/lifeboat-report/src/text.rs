@@ -39,6 +39,16 @@ pub(crate) fn escape(value: &str) -> String {
     out
 }
 
+/// A duration for a person: whole seconds, and minutes beyond the first.
+pub(crate) fn duration(ms: u64) -> String {
+    let seconds = ms.saturating_add(500) / 1000;
+    match (seconds / 60, seconds % 60) {
+        (0, 0) => "under 1 s".into(),
+        (0, s) => format!("{s} s"),
+        (m, s) => format!("{m} min {s} s"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

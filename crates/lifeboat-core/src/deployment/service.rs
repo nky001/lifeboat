@@ -1,5 +1,7 @@
 //! Service-level model.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use crate::image::ImageRef;
@@ -135,6 +137,9 @@ pub struct Service {
     pub working_dir: Option<String>,
     /// Mounts.
     pub mounts: Vec<Mount>,
+    /// Targets of the mounts that come from `secrets` and `configs` rather
+    /// than from `volumes`.
+    pub injected_mounts: BTreeSet<String>,
     /// Dependency edges.
     pub depends_on: Vec<Dependency>,
     /// Health check override.

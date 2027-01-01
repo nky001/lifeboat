@@ -3,6 +3,7 @@
 use lifeboat_config::ReportFormat;
 use lifeboat_core::ids::RunId;
 use lifeboat_engine::orchestrator::{Outcome, new_run_id};
+use lifeboat_engine::{COMPOSE_FILE, SCRIPT_FILE};
 use lifeboat_journal::Journal;
 use lifeboat_report::{render_html, render_junit, render_terminal};
 use tokio_util::sync::CancellationToken;
@@ -53,16 +54,69 @@ async fn wait_for_signal() -> std::io::Result<()> {
     tokio::signal::ctrl_c().await
 }
 
+/// What `check` and `upgrade` differ in.
+pub(super) struct Options<'a> {
+    pub(super) yes: bool,
+    pub(super) run_id: Option<&'a str>,
+    pub(super) upgrade: Option<Upgrade<'a>>,
+}
+
+pub(super) struct Upgrade<'a> {
+    pub(super) service: &'a str,
+    pub(super) output: Option<&'a std::path::Path>,
+}
+
+/// Copies the script and its override to where the user asked. Existing files
+/// are never replaced: one of them may be a script about to be run.
+fn copy_script(from: &std::path::Path, to: &std::path::Path) -> Result<(), CliError> {
+    let failed = |path: &std::path::Path, error| {
+        CliError::io(&format!("cannot write {}", path.display()), error)
+    };
+    std::fs::create_dir_all(to).map_err(|e| failed(to, e))?;
+    for (name, mode) in [(COMPOSE_FILE, 0o600), (SCRIPT_FILE, 0o700)] {
+        let destination = to.join(name);
+        let content = std::fs::read(from.join(name)).map_err(|e| failed(&from.join(name), e))?;
+        write_new(&destination, &content, mode).map_err(|e| failed(&destination, e))?;
+    }
+    Ok(())
+}
+
+fn write_new(path: &std::path::Path, content: &[u8], mode: u32) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(mode);
+    }
+    #[cfg(not(unix))]
+    let _ = mode;
+    options.open(path)?.write_all(content)
+}
+
 pub(super) async fn check(
     global: &Global,
     ui: &Ui,
     target: &Target,
-    yes: bool,
-    run_id: Option<&str>,
+    options: &Options<'_>,
 ) -> Result<u8, CliError> {
+    // Found now rather than after the rehearsal has already run.
+    if let Some(dir) = options.upgrade.as_ref().and_then(|u| u.output)
+        && let Some(existing) = [SCRIPT_FILE, COMPOSE_FILE]
+            .map(|name| dir.join(name))
+            .into_iter()
+            .find(|path| path.exists())
+    {
+        return Err(CliError::usage(
+            format!("{} already exists", existing.display()),
+            "Remove it, or choose another --output directory.",
+        ));
+    }
     let loaded = context::load_config(global.config.as_deref())?;
     let formats = loaded.config.reporting.formats.clone();
     let mut request = Request::new(&loaded, target)?;
+    request.upgrade = options.upgrade.as_ref().map(|u| u.service.to_owned());
     let engine = context::engine(global, *ui).await?;
     for run in engine.reconcile()? {
         ui.warn(&format!(
@@ -89,7 +143,7 @@ pub(super) async fn check(
         return Ok(EXIT_BLOCKED);
     }
 
-    if !yes {
+    if !options.yes {
         ui.warn(&plan_text(&plan));
         let question = "\nThis reads production data (pg_dump adds load to the database) and \
                         starts rehearsal containers. Continue?";
@@ -108,7 +162,7 @@ pub(super) async fn check(
         }
     }
 
-    let run = match run_id {
+    let run = match options.run_id {
         Some(given) => parse_run(given)?,
         None => new_run_id()?,
     };
@@ -118,7 +172,22 @@ pub(super) async fn check(
     let outcome = engine
         .execute(plan, run, &stored, watch_signals(*ui))
         .await?;
-    present(ui, &engine.journal, &outcome, &formats)
+    let code = present(ui, &engine.journal, &outcome, &formats)?;
+    if let (Some(script), Some(upgrade)) = (&outcome.script, &options.upgrade) {
+        let dir = match upgrade.output {
+            Some(output) => {
+                copy_script(script, output)?;
+                output
+            }
+            None => script,
+        };
+        ui.warn(&format!(
+            "\nUpgrade script: {}\nRead it, then run it on this host when you are ready: bash {}",
+            dir.join(SCRIPT_FILE).display(),
+            dir.join(SCRIPT_FILE).display()
+        ));
+    }
+    Ok(code)
 }
 
 pub(super) async fn resume(global: &Global, ui: &Ui, run: &str) -> Result<u8, CliError> {

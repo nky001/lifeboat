@@ -12,7 +12,7 @@ use lifeboat_core::evidence::{CheckResult, CheckStatus, Observation};
 use lifeboat_core::report::{RollbackStatus, RunReport};
 use lifeboat_core::verdict::{Finding, Verdict};
 
-use crate::text::escape;
+use crate::text::{duration, escape};
 
 const STYLE: &str = r"
 :root{--bg:#fbfbfa;--fg:#1c1e21;--muted:#5b616b;--line:#d9dce1;--panel:#f1f2f4;
@@ -83,6 +83,7 @@ fn write_document(w: &mut String, r: &RunReport) -> Result {
     )?;
 
     versions(w, r)?;
+    upgrade(w, r)?;
     rollback(w, r)?;
     findings(w, r)?;
     coverage(w, r)?;
@@ -139,6 +140,40 @@ fn versions(w: &mut String, r: &RunReport) -> Result {
         )?;
     }
     table_end(w)
+}
+
+fn upgrade(w: &mut String, r: &RunReport) -> Result {
+    let Some(upgrade) = &r.upgrade else {
+        return Ok(());
+    };
+    let measured = |ms: Option<u64>| ms.map_or_else(|| "not reached".into(), duration);
+    write!(
+        w,
+        "<h2>Database upgrade</h2>\n<p>Service <code>{}</code> was moved by export and restore: \
+         {} database(s), {} table(s), {} row(s) after the move.</p>\n",
+        escape(&upgrade.service),
+        upgrade.databases,
+        upgrade.tables,
+        upgrade.rows,
+    )?;
+    table_start(w, &["Step", "Time", "Measured on"])?;
+    for (step, time, place) in [
+        (
+            "Export",
+            duration(upgrade.export_ms),
+            "production, while running",
+        ),
+        ("Restore", measured(upgrade.restore_ms), "the copy"),
+        ("Application ready", measured(upgrade.start_ms), "the copy"),
+    ] {
+        writeln!(w, "<tr><td>{step}</td><td>{time}</td><td>{place}</td></tr>")?;
+    }
+    table_end(w)?;
+    w.write_str(if upgrade.script_written {
+        "<p>The upgrade script was written next to this report.</p>\n"
+    } else {
+        "<p>No upgrade script: only a passing rehearsal writes one.</p>\n"
+    })
 }
 
 fn rollback(w: &mut String, r: &RunReport) -> Result {

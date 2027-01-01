@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use lifeboat_core::report::{RollbackStatus, RunReport};
+use lifeboat_core::report::{RollbackStatus, RunReport, UpgradeReport};
 use lifeboat_core::verdict::{Finding, Verdict};
 use serde::Serialize;
 
@@ -79,6 +79,9 @@ pub struct Digest {
     pub summary: String,
     /// What was upgraded.
     pub upgrade: Vec<DigestChange>,
+    /// Row counts, timings and whether a script was written, for a database
+    /// moved by export and restore.
+    pub database_upgrade: Option<UpgradeReport>,
     /// Whether going back is possible; absent when not rehearsed.
     pub rollback: Option<DigestRollback>,
     /// Findings that decided the verdict.
@@ -187,6 +190,12 @@ pub fn digest(report: &RunReport) -> Digest {
                 to: shorten(&s.candidate),
             })
             .collect(),
+        database_upgrade: report.upgrade.clone().map(|u| UpgradeReport {
+            service: shorten(&u.service),
+            from: shorten(&u.from),
+            to: shorten(&u.to),
+            ..u
+        }),
         rollback: report.rollback.as_ref().map(|r| DigestRollback {
             status: r.status.as_str().to_owned(),
             summary: shorten(&r.summary),

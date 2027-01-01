@@ -127,6 +127,10 @@ pub struct RehearsalConfig {
     pub keep_on_failure: bool,
     /// Rehearse putting the previous versions back after the upgrade.
     pub rollback: RollbackMode,
+    /// The PostgreSQL service to upgrade by export and restore. Set by
+    /// `lifeboat upgrade`, never read from a file.
+    #[serde(skip)]
+    pub upgrade: Option<String>,
 }
 
 impl Default for RehearsalConfig {
@@ -139,6 +143,7 @@ impl Default for RehearsalConfig {
             stability_window_secs: 20,
             keep_on_failure: false,
             rollback: RollbackMode::Off,
+            upgrade: None,
         }
     }
 }

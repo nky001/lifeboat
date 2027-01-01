@@ -20,6 +20,7 @@ use crate::consistency::{CaptureFacts, classify};
 use crate::plan::{Consumer, Plan, SourceOrigin};
 use crate::production::{self, Session};
 use crate::provision::Provisioner;
+use crate::upgrade::procedure;
 use crate::{EngineError, EngineResult};
 
 /// Entry name used when a captured source is a single file.
@@ -83,6 +84,9 @@ pub(crate) struct Snapshot {
     pub(crate) consistency: String,
     pub(crate) consistency_reasons: Vec<String>,
     pub(crate) production_access: Vec<String>,
+    /// How long exporting the databases took.
+    #[serde(default)]
+    pub(crate) export_ms: u64,
 }
 
 /// The directory holding copies of production data for a run.
@@ -311,8 +315,10 @@ pub(crate) async fn capture(
     check_disk(provisioner, plan, helper_image, &measured).await?;
 
     let writers_before = plan.running_writers();
+    let exporting = std::time::Instant::now();
     let (databases, roles) =
         dump_databases(provisioner, plan, run_dir, progress, &mut access).await?;
+    let export_ms = u64::try_from(exporting.elapsed().as_millis()).unwrap_or(u64::MAX);
 
     let mut sources = Vec::new();
     for (index, (source, (single_file, bytes))) in plan.sources.iter().zip(measured).enumerate() {
@@ -378,6 +384,7 @@ pub(crate) async fn capture(
         consistency: class.as_str().to_owned(),
         consistency_reasons: reasons,
         production_access: access,
+        export_ms,
     };
     let encoded = serde_json::to_vec_pretty(&snapshot).map_err(|e| EngineError::io(&dir, e))?;
     write_private(&manifest_path(run_dir), &encoded)?;
@@ -551,16 +558,7 @@ async fn dump_databases(
         let _ = std::fs::remove_file(dir.join(&roles_file));
         let mut globals = production::request(
             run,
-            [
-                "pg_dumpall",
-                "--roles-only",
-                &lock_wait,
-                "--no-password",
-                "--username",
-                &target.user,
-                "--database",
-                &target.database,
-            ],
+            procedure::roles_export(&target.user, &target.database, &lock_wait),
         );
         globals.stdout_file = Some(dir.join(&roles_file));
         globals.timeout = Duration::from_secs(300);
@@ -585,16 +583,7 @@ async fn dump_databases(
             }
             let mut dump = production::request(
                 run,
-                [
-                    "pg_dump",
-                    "--format=custom",
-                    &lock_wait,
-                    "--no-password",
-                    "--username",
-                    &target.user,
-                    "--dbname",
-                    database,
-                ],
+                procedure::database_export(&target.user, database, &lock_wait),
             );
             dump.stdout_file = Some(path.clone());
             dump.timeout = DUMP_TIMEOUT;

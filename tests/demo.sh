@@ -24,6 +24,8 @@ teardown() {
   trap '' INT TERM HUP
   (cd "$WORK/demo" && setsid --wait "$LIFEBOAT" --state-dir "$WORK/state" cleanup --all) >/dev/null 2>&1
   setsid --wait docker compose -f "$WORK/demo/compose.yaml" down --volumes >/dev/null 2>&1
+  # The upgraded database has a volume of its own.
+  docker volume ls -q --filter name=lifeboat-demo_ | xargs -r docker volume rm >/dev/null 2>&1
   setsid --wait docker image rm lifeboat-demo/shelf:1.0 lifeboat-demo/shelf:2.0 \
     lifeboat-demo/shelf:2.1 lifeboat-demo/shelf:3.0 >/dev/null 2>&1
   rm -rf "$WORK"
@@ -94,6 +96,19 @@ rehearse 3.0-required 3.0 --rollback=require
 expect "a required rollback that is unsafe fails" 1 $?
 
 expect "production is as it was" '{"count": 1200}' "$(visible)"
+
+# Moving PostgreSQL to 18, and running the script that does it.
+"$LIFEBOAT" --state-dir "$WORK/state" upgrade db --to postgres:18-alpine --yes --output "$WORK/demo/upgrade" \
+  >"$WORK/pg.txt" 2>"$WORK/pg.log"
+code=$?
+expect "the database upgrade passes" 0 "$code"
+[ "$code" = 0 ] || { cat "$WORK/pg.txt"; tail -20 "$WORK/pg.log"; }
+bash "$WORK/demo/upgrade/upgrade.sh" --yes >"$WORK/pg-run.log" 2>&1
+code=$?
+expect "the upgrade script succeeds" 0 "$code"
+[ "$code" = 0 ] || tail -30 "$WORK/pg-run.log"
+expect "every book survived the move" '{"count": 1200}' "$(docker compose -f compose.yaml \
+  -f upgrade/compose.upgrade.yaml exec -T app wget -qO- http://127.0.0.1:8000/api/books)"
 
 printf '\n=== demo: %d failed\n' "$FAILURES"
 [ "$FAILURES" -eq 0 ]

@@ -20,6 +20,7 @@ use lifeboat_verify::database::PostgresTarget;
 
 use crate::EngineResult;
 use crate::consistency::{CaptureFacts, classify};
+use crate::upgrade::{self, UpgradePlan};
 
 /// The oldest engine with the isolated bridge gateway mode.
 pub const MIN_ENGINE_MAJOR: u64 = 28;
@@ -34,6 +35,8 @@ pub struct ImagePlan {
     pub reference: String,
     /// Content-addressed ID, once the image is present locally.
     pub id: Option<String>,
+    /// PostgreSQL major version the image declares, once resolved.
+    pub postgres_major: Option<u64>,
 }
 
 /// One service in the rehearsal.
@@ -115,6 +118,10 @@ pub struct Plan {
     pub config: Config,
     /// Scrubs every known secret.
     pub redactor: Redactor,
+    /// Compose files the deployment was read from.
+    pub compose_files: Vec<String>,
+    /// The database upgraded by export and restore, for `lifeboat upgrade`.
+    pub upgrade: Option<UpgradePlan>,
 }
 
 impl Plan {
@@ -150,6 +157,10 @@ impl Plan {
             hasher.update(part.as_bytes());
         };
         feed(&self.project);
+        if let Some(upgrade) = &self.upgrade {
+            feed("upgrade");
+            feed(&upgrade.service);
+        }
         for (name, planned) in &self.services {
             feed(name);
             feed(planned.baseline.id.as_deref().unwrap_or(""));
@@ -343,10 +354,12 @@ pub async fn build_plan(
                 baseline: ImagePlan {
                     reference: configured,
                     id: running_id,
+                    postgres_major: None,
                 },
                 candidate: ImagePlan {
                     reference: candidate_reference,
                     id: candidate_id,
+                    postgres_major: None,
                 },
                 candidate_env: candidate_env.get(name).cloned().unwrap_or_default(),
             },
@@ -376,6 +389,16 @@ pub async fn build_plan(
     volume_issues(runtime, &sources, &mut assessment).await?;
     engine_data_issues(&engine, &sources, &mut assessment);
     database_issues(&services, &mut assessment);
+    let upgrade = config
+        .rehearsal
+        .upgrade
+        .clone()
+        .and_then(|service| upgrade::plan_upgrade(&service, &services, &mut assessment));
+    // The old data is never touched by an upgrade, so there is nothing to
+    // rehearse going back from.
+    if upgrade.is_some() {
+        config.rehearsal.rollback = lifeboat_config::RollbackMode::Off;
+    }
     let predicted_consistency = {
         let writers = services
             .values()
@@ -419,6 +442,8 @@ pub async fn build_plan(
         engine,
         config,
         redactor,
+        compose_files: deployment.compose_files.clone(),
+        upgrade,
     })
 }
 
@@ -801,7 +826,10 @@ pub async fn resolve_images(
                     ),
                     "Use a multi-platform or matching image.",
                 )),
-                Some(info) => image.id = Some(info.id),
+                Some(info) => {
+                    image.postgres_major = info.postgres_major;
+                    image.id = Some(info.id);
+                }
                 None => issues.push(Issue {
                     severity: if pull || image.id.is_some() {
                         Severity::Blocker
@@ -1036,5 +1064,89 @@ mod tests {
         let b = plan_for(changed, "version = 1").await;
         assert_ne!(a.fingerprint(), b.fingerprint());
         assert!(!a.fingerprint().contains("secret"));
+    }
+
+    async fn upgrade_plan(deployment: Deployment, extra: &str) -> Plan {
+        let mut config = lifeboat_config::parse(&format!("version = 1\n{extra}")).unwrap();
+        config.rehearsal.upgrade = Some("db".into());
+        build_plan(
+            &production_runtime(),
+            deployment,
+            config,
+            &Registry::builtin().unwrap(),
+            &|_| None,
+        )
+        .await
+        .unwrap()
+    }
+
+    const TO_18: &str = "[candidate.images]\ndb = 'postgres:18'";
+
+    #[tokio::test]
+    async fn an_upgrade_records_the_data_mount_and_turns_rollback_off() {
+        let plan = upgrade_plan(
+            deployment(),
+            &format!("[rehearsal]\nrollback = 'require'\n{TO_18}"),
+        )
+        .await;
+        assert!(plan.assessment.is_rehearsable(), "{:?}", plan.assessment);
+        assert_eq!(
+            plan.upgrade.as_ref().map(|u| u.data_target.as_str()),
+            Some("/var/lib/postgresql/data")
+        );
+        assert!(!plan.config.rehearsal.rollback.is_enabled());
+        let ordinary = plan_for(deployment(), &format!("version = 1\n{TO_18}")).await;
+        assert_ne!(plan.fingerprint(), ordinary.fingerprint());
+    }
+
+    #[tokio::test]
+    async fn an_upgrade_that_cannot_be_scripted_is_refused() {
+        let mut anonymous = deployment();
+        anonymous.services.get_mut("db").unwrap().mounts[0].kind = MountKind::AnonymousVolume;
+        assert_eq!(
+            codes(&upgrade_plan(anonymous, TO_18).await),
+            ["upgrade-data-mount"]
+        );
+
+        let mut none = deployment();
+        none.services.get_mut("db").unwrap().mounts.clear();
+        assert_eq!(
+            codes(&upgrade_plan(none, TO_18).await),
+            ["upgrade-data-mount"]
+        );
+
+        let mut shared = deployment();
+        shared.services.get_mut("web").unwrap().mounts[0].kind =
+            MountKind::Volume("p_pgdata".into());
+        assert!(codes(&upgrade_plan(shared, TO_18).await).contains(&"upgrade-data-shared"));
+
+        assert!(codes(&upgrade_plan(deployment(), "").await).contains(&"upgrade-same-image"));
+        assert!(
+            codes(
+                &upgrade_plan(
+                    deployment(),
+                    &format!("{TO_18}\n[candidate.environment.web]\nMODE = 'new'")
+                )
+                .await
+            )
+            .contains(&"upgrade-environment-change")
+        );
+    }
+
+    #[tokio::test]
+    async fn only_postgresql_can_be_upgraded() {
+        let mut config = lifeboat_config::parse("version = 1").unwrap();
+        config.rehearsal.upgrade = Some("web".into());
+        let plan = build_plan(
+            &production_runtime(),
+            deployment(),
+            config,
+            &Registry::builtin().unwrap(),
+            &|_| None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(codes(&plan), ["upgrade-not-postgres"]);
+        assert!(plan.upgrade.is_none());
     }
 }

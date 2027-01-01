@@ -56,6 +56,9 @@ SECTIONS: list[tuple[str, list[Page]]] = [
              "resource limits, rollback mode, exit codes and the report format."),
     ]),
     ("Use it", [
+        Page("docs/UPGRADE.md", "upgrade-postgresql", "Upgrading PostgreSQL",
+             "Upgrade PostgreSQL in Docker Compose safely: rehearse the export and restore on a "
+             "copy of your data, then run the script that passed."),
         Page("docs/ROLLBACK.md", "rollback", "Rehearsing the way back",
              "Find out before you upgrade whether you can go back. Lifeboat starts the old "
              "version on the upgraded data and reports rollback as safe, unsafe or unverified."),
@@ -201,6 +204,11 @@ FAQ: list[tuple[str, str]] = [
      "No. Production volumes are mounted read-only and nothing is stopped, upgraded or "
      "reconfigured. The database is exported from its running container, which adds load, so "
      "read the production guide before the first run."),
+    ("How do I upgrade PostgreSQL in Docker Compose without losing data?",
+     "Run lifeboat upgrade db --to postgres:18. Lifeboat exports your databases, restores "
+     "them into the new version in a sealed copy, compares every table and row count, and "
+     "only if that passes writes a script that performs the same steps on your stack. The "
+     "script never writes to the old data volume."),
     ("Can Lifeboat tell me whether I can roll back an upgrade?",
      "Yes. With --rollback, Lifeboat also starts your old version on the data the new version "
      "left behind and reports the rollback as safe, unsafe or unverified. With "
@@ -282,6 +290,7 @@ def site_graph(version: str) -> list[dict]:
              "Rehearses a Docker Compose upgrade on an isolated copy of your data",
              "Reports what the upgrade broke, with evidence",
              "Rollback rehearsal: tells you whether you can go back",
+             "PostgreSQL upgrades with a script that has already passed on a copy",
              "Model Context Protocol server for AI agents",
              "Terminal, JSON, HTML and JUnit reports",
          ],
@@ -319,6 +328,7 @@ def llms_index(version: str) -> str:
              "(x86-64 and ARM64) with Docker Engine 28 or newer and the Compose plugin. It copies "
              "a running Docker Compose application's PostgreSQL data and files, starts one copy "
              "on the current version and one on the candidate version in isolated networks, "
+             "and for PostgreSQL upgrades writes a script that repeats the steps that passed, "
              "compares them, and reports PASS, FAIL, INCONCLUSIVE, BLOCKED or CANCELLED with "
              "evidence. With --rollback it also checks whether the old version still works on "
              "the upgraded data. Production is only read. A pass is not a guarantee and does not "

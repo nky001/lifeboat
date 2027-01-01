@@ -1,5 +1,5 @@
 use lifeboat_core::evidence::{Category, CheckResult, CheckStatus, Observation};
-use lifeboat_core::report::{RollbackReport, RollbackStatus, RunReport};
+use lifeboat_core::report::{RollbackReport, RollbackStatus, RunReport, UpgradeReport};
 use lifeboat_core::verdict::{Finding, FindingKind, Verdict};
 
 /// Injection attempts for every output format.
@@ -55,6 +55,18 @@ pub(crate) fn hostile_report() -> RunReport {
             summary: HOSTILE.into(),
             required: true,
             observation: Some(observation),
+        }),
+        upgrade: Some(UpgradeReport {
+            service: HOSTILE.into(),
+            from: HOSTILE.into(),
+            to: HOSTILE.into(),
+            databases: 2,
+            tables: 3,
+            rows: 500,
+            export_ms: 2_000,
+            restore_ms: Some(65_000),
+            start_ms: None,
+            script_written: false,
         }),
         production_access: vec![HOSTILE.into()],
         timeline: Vec::new(),
